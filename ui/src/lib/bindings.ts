@@ -57,6 +57,10 @@ export type DeckSummary = { id: DeckId, parentId: DeckId | null, name: string, d
  */
 due: number, 
 /**
+ * Exercises in this deck itself, not counting sub-decks.
+ */
+exercises: number, 
+/**
  * Average recall now over this deck and its sub-decks; `None` until
  * something in it has been reviewed.
  */

@@ -1,0 +1,58 @@
+.matter {
+  font-family: var(--font-matter);
+  line-height: var(--leading-matter);
+  overflow-wrap: anywhere;
+}
+
+.matter :global(p),
+.matter :global(ul),
+.matter :global(ol),
+.matter :global(blockquote),
+.matter :global(pre),
+.matter :global(.math) {
+  margin: 0;
+}
+
+.matter > :global(* + *) {
+  margin-top: 0.6em;
+}
+
+.matter :global(ul),
+.matter :global(ol) {
+  padding-left: 1.3em;
+}
+
+.matter :global(code) {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 0.9em;
+  padding: 0.1em 0.3em;
+  border-radius: 4px;
+  background: var(--color-ink-wash);
+}
+
+.matter :global(pre) {
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-ink-wash);
+  overflow-x: auto;
+}
+
+.matter :global(pre code) {
+  padding: 0;
+  background: none;
+}
+
+.matter :global(blockquote) {
+  padding-left: var(--space-3);
+  border-left: 2px solid var(--color-ink-trace);
+  color: var(--color-muted);
+}
+
+.matter :global(.math) {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.matter :global(.katex) {
+  font-size: 1.05em;
+}

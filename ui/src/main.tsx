@@ -1,16 +1,24 @@
+import { isTauri } from "@tauri-apps/api/core";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { applyTheme } from "./design-system/theme";
 import "./design-system/tokens.css";
+import { sampleLibrary } from "./fixtures/library";
+import { api } from "./lib/api";
+import { createMemoryBackend } from "./lib/memoryBackend";
 
 applyTheme("system");
 
 const root = document.getElementById("root");
 if (!root) throw new Error("#root element is missing from index.html");
 
+// In the desktop app the core answers; in a plain browser (UI development) demo data does.
+const desktop = isTauri();
+const backend = desktop ? api : createMemoryBackend(sampleLibrary);
+
 createRoot(root).render(
   <StrictMode>
-    <App />
+    <App backend={backend} demo={!desktop} />
   </StrictMode>,
 );

@@ -46,6 +46,8 @@ pub struct DeckSummary {
     pub depth: u32,
     /// Due reviews and available new exercises in this deck itself.
     pub due: u32,
+    /// Exercises in this deck itself, not counting sub-decks.
+    pub exercises: u32,
     /// Average recall now over this deck and its sub-decks; `None` until
     /// something in it has been reviewed.
     pub retention: Option<f64>,
@@ -99,6 +101,7 @@ pub(crate) fn build<S: Scheduler>(
     let storage = app.storage();
     let queue = app.today_queue(now, day_start)?;
     let reviewed = storage.all_reviewed(None)?;
+    let counts = storage.exercise_counts()?;
 
     let mut due_by_deck: HashMap<DeckId, u32> = HashMap::new();
     for item in &queue {
@@ -134,6 +137,7 @@ pub(crate) fn build<S: Scheduler>(
                     name: d.name.clone(),
                     depth: depth_of(d.id, &by_id),
                     due: due_by_deck.get(&d.id).copied().unwrap_or(0),
+                    exercises: counts.get(&d.id).copied().unwrap_or(0),
                     retention: mean(&recalls),
                 })
             })
@@ -250,6 +254,8 @@ mod tests {
             decks[0].retention.is_none(),
             "nothing reviewed in Анатомия yet"
         );
+        let counts: Vec<_> = decks.iter().map(|d| d.exercises).collect();
+        assert_eq!(counts, [2, 0, 1]);
         let bio = decks[1].retention.unwrap();
         assert!(
             (bio - decks[2].retention.unwrap()).abs() < 1e-12,

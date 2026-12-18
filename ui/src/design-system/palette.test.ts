@@ -16,6 +16,8 @@ describe.each(Object.entries(palettes))("%s palette", (_name, p: Palette) => {
     ["muted on sheet", p.muted, p.sheet],
     ["ink on paper", p.ink, p.paper],
     ["on-ink on ink", p.onInk, p.ink],
+    ["on-ink on error (delete button)", p.onInk, p.error],
+    ["error on sheet (dialogs, menus)", p.error, p.sheet],
     ["error on paper", p.error, p.paper],
     ["faded ink on paper", p.inkFaded, p.paper],
     ["faded ink on wash", p.inkFaded, p.inkWash],

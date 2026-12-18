@@ -31,6 +31,12 @@
   color: var(--color-paper);
 }
 
+/* Destructive confirmation inside a dialog; never the main action on a screen. */
+.danger {
+  background: var(--color-error);
+  color: var(--color-on-ink);
+}
+
 .quiet {
   background: transparent;
   color: var(--color-muted);

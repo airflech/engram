@@ -1,6 +1,18 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { Button, Choice, Progress, TextField, TopicItem, Trace } from ".";
+import {
+  Button,
+  Checkbox,
+  Choice,
+  Dialog,
+  Matter,
+  Menu,
+  Progress,
+  TextArea,
+  TextField,
+  TopicItem,
+  Trace,
+} from ".";
 
 const meta: Meta = {
   title: "Дизайн-система/Компоненты",
@@ -22,6 +34,7 @@ export const Buttons: Story = {
       <Button shortcut="Enter">Начать повторение</Button>
       <Button variant="graphite">Дальше</Button>
       <Button variant="quiet">Завершить</Button>
+      <Button variant="danger">Удалить тему</Button>
       <Button disabled>Недоступно</Button>
     </div>
   ),
@@ -88,4 +101,86 @@ export const TopicFade: Story = {
       ))}
     </ul>
   ),
+};
+
+export const Material: Story = {
+  name: "Материал: Markdown и формулы",
+  render: () => (
+    <Matter
+      text={
+        "**Теорема Пифагора**: в прямоугольном треугольнике $a^2 + b^2 = c^2$.\n\n$$\\int_0^1 x^2\\,dx = \\frac{1}{3}$$\n\n- катеты $a$, $b$\n- гипотенуза $c$"
+      }
+    />
+  ),
+};
+
+export const EditorFields: Story = {
+  name: "Поля редактора",
+  render: function Render() {
+    const [text, setText] = useState("Митохондрии синтезируют {{c1::АТФ}}");
+    const [checked, setChecked] = useState(true);
+    return (
+      <div style={{ display: "grid", gap: 24 }}>
+        <TextArea
+          label="Текст с пропусками"
+          matter
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          hint="Растёт вместе с текстом"
+        />
+        <TextArea label="Вопрос" value="" error="не должно быть пустым" onChange={() => {}} />
+        <Checkbox checked={checked} onChange={(e) => setChecked(e.target.checked)}>
+          Спрашивать и наоборот
+        </Checkbox>
+      </div>
+    );
+  },
+};
+
+export const ActionMenu: Story = {
+  name: "Меню действий",
+  render: () => (
+    <div style={{ display: "flex", justifyContent: "flex-end", width: 240 }}>
+      <Menu
+        label="Действия с темой «Анатомия»"
+        items={[
+          { label: "Добавить подтему", onSelect: () => {} },
+          { label: "Переименовать", onSelect: () => {} },
+          { label: "Удалить…", danger: true, onSelect: () => {} },
+        ]}
+      />
+    </div>
+  ),
+};
+
+export const ConfirmDialog: Story = {
+  name: "Подтверждение",
+  render: function Render() {
+    const [open, setOpen] = useState(true);
+    return (
+      <>
+        <Button onClick={() => setOpen(true)}>Открыть</Button>
+        <Dialog
+          open={open}
+          title="Удалить тему «Биохимия»?"
+          onClose={() => setOpen(false)}
+          actions={
+            <>
+              <Button variant="quiet" onClick={() => setOpen(false)}>
+                Отмена
+              </Button>
+              <Button variant="danger" onClick={() => setOpen(false)}>
+                Удалить тему
+              </Button>
+            </>
+          }
+        >
+          <p>
+            Вместе с ней удалятся 1 подтема и 4 упражнения с историей повторений. Это нельзя
+            отменить.
+          </p>
+        </Dialog>
+      </>
+    );
+  },
 };
