@@ -10,6 +10,7 @@ pub mod exercise;
 pub mod grade;
 pub mod ids;
 pub mod media;
+pub mod pack;
 
 pub use answer::{normalize, Verdict};
 pub use content::{Content, Exercise, Issue};

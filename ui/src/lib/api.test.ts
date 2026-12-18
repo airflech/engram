@@ -85,9 +85,23 @@ describe("api", () => {
       [api.deleteExercise(1), "delete_exercise"],
       [api.setTags(1, ["x"]), "set_tags"],
       [api.listTags(), "list_tags"],
+      [api.readImportText("{}"), "read_import_text"],
+      [api.importPending({ type: "space", id: 1 }), "import_pending"],
+      [api.exportPack({ type: "deck", id: 1 }), "export_pack"],
     ];
     await Promise.all(calls.map(([p]) => p));
     expect(core.invoke.mock.calls.map((c) => c[0])).toEqual(calls.map(([, name]) => name));
+  });
+
+  it("sends a file to import as raw bytes with its name in a header", async () => {
+    core.invoke.mockResolvedValue(null);
+    await api.readImport(new File(["a;b"], "Слова 1.csv"));
+    const [name, body, options] = core.invoke.mock.lastCall ?? [];
+    expect(name).toBe("read_import");
+    expect(Array.from(body as Uint8Array)).toEqual([97, 59, 98]);
+    expect(options).toEqual({
+      headers: { "x-file-name": "%D0%A1%D0%BB%D0%BE%D0%B2%D0%B0%201.csv" },
+    });
   });
 
   it("turns backend errors into ApiError with kind and issues", async () => {

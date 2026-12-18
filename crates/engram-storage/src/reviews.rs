@@ -79,7 +79,7 @@ impl Storage {
         state: &MemoryState,
         record: &ReviewRecord,
     ) -> Result<()> {
-        let tx = self.conn.transaction()?;
+        let tx = self.conn.savepoint()?;
         let exists: bool = tx.query_row(
             "SELECT EXISTS(SELECT 1 FROM exercises WHERE id = ?1)",
             params![id.0],

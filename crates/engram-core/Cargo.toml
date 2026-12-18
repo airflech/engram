@@ -11,16 +11,19 @@ publish = false
 [features]
 # Derive TypeScript types for the desktop UI (see src-tauri bindings test).
 ts = ["dep:ts-rs"]
+# Derive a JSON Schema of the pack format (see docs/pack.schema.json).
+schema = ["dep:schemars"]
 
 [dependencies]
 ts-rs = { workspace = true, optional = true }
 serde.workspace = true
+serde_json.workspace = true
+schemars = { workspace = true, optional = true }
 thiserror.workspace = true
 unicode-normalization.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true
-serde_json.workspace = true
 
 [lints]
 workspace = true

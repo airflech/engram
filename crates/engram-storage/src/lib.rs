@@ -101,6 +101,23 @@ impl Storage {
         Ok(Self { conn })
     }
 
+    /// Run `f` so that either all of its changes are kept or none: on an
+    /// error everything it wrote is rolled back. Calls may nest.
+    pub fn atomically<T>(&mut self, f: impl FnOnce(&mut Self) -> Result<T>) -> Result<T> {
+        self.conn.execute_batch("SAVEPOINT atomically")?;
+        match f(self) {
+            Ok(value) => {
+                self.conn.execute_batch("RELEASE atomically")?;
+                Ok(value)
+            }
+            Err(e) => {
+                self.conn
+                    .execute_batch("ROLLBACK TO atomically; RELEASE atomically")?;
+                Err(e)
+            }
+        }
+    }
+
     /// Schema version of the open database.
     pub fn schema_version(&self) -> Result<u32> {
         migrations::current_version(&self.conn)
@@ -117,5 +134,28 @@ pub(crate) mod test_util {
         let space = s.create_space("Биология").unwrap();
         let deck = s.create_deck(space.id, None, "Клетка").unwrap();
         (s, space.id, deck.id)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::test_util::storage_with_deck;
+    use super::*;
+
+    #[test]
+    fn atomically_keeps_all_or_nothing() {
+        let (mut s, space, _) = storage_with_deck();
+        let err = s
+            .atomically(|s| {
+                s.create_deck(space, None, "Ткани")?;
+                s.atomically(|s| s.create_deck(space, None, "Органы"))?;
+                s.create_deck(space, None, "Клетка")
+            })
+            .unwrap_err();
+        assert!(matches!(err, StorageError::Duplicate(_)));
+        assert_eq!(s.list_decks(space).unwrap().len(), 1);
+        s.atomically(|s| s.create_deck(space, None, "Ткани"))
+            .unwrap();
+        assert_eq!(s.list_decks(space).unwrap().len(), 2);
     }
 }

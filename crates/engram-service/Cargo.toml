@@ -19,10 +19,14 @@ engram-scheduler.workspace = true
 engram-storage.workspace = true
 jiff.workspace = true
 serde.workspace = true
+serde_json.workspace = true
 thiserror.workspace = true
+zip.workspace = true
+csv.workspace = true
+rusqlite.workspace = true
+ruzstd.workspace = true
 
 [dev-dependencies]
-serde_json.workspace = true
 
 [lints]
 workspace = true

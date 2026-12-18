@@ -65,7 +65,7 @@ impl Storage {
         tags: &[&str],
     ) -> Result<ExerciseId> {
         let json = checked(ex)?;
-        let tx = self.conn.transaction()?;
+        let tx = self.conn.savepoint()?;
         tx.execute(
             "INSERT INTO exercises (deck_id, kind, content) VALUES (?1, ?2, ?3)",
             params![deck.0, ex.content.kind().id(), json],
@@ -146,7 +146,7 @@ impl Storage {
 
     /// Replace the tags of an exercise.
     pub fn set_tags(&mut self, id: ExerciseId, tags: &[&str]) -> Result<()> {
-        let tx = self.conn.transaction()?;
+        let tx = self.conn.savepoint()?;
         let exists: bool = tx.query_row(
             "SELECT EXISTS(SELECT 1 FROM exercises WHERE id = ?1)",
             params![id.0],
@@ -187,7 +187,7 @@ impl Storage {
     }
 }
 
-fn write_tags(tx: &rusqlite::Transaction<'_>, id: ExerciseId, tags: &[&str]) -> Result<()> {
+fn write_tags(tx: &rusqlite::Connection, id: ExerciseId, tags: &[&str]) -> Result<()> {
     for tag in clean_tags(tags.iter().copied()) {
         let key = name_key(&tag);
         tx.execute(

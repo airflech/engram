@@ -66,7 +66,7 @@ exercises: number,
  */
 retention: number | null, };
 
-export type ErrorKind = "not_found" | "duplicate" | "invalid" | "invalid_exercise" | "wrong_answer_type" | "internal";
+export type ErrorKind = "not_found" | "duplicate" | "invalid" | "invalid_exercise" | "wrong_answer_type" | "bad_pack" | "internal";
 
 export type Exercise = { 
 /**
@@ -104,6 +104,8 @@ export type ExerciseKind = "flashcard" | "cloze" | "multiple_choice" | "true_fal
 
 export type ExerciseView = { id: ExerciseId, deckId: DeckId, exercise: Exercise, tags: Array<string>, createdAt: string, };
 
+export type ExportTarget = { "type": "deck", id: DeckId, } | { "type": "space", id: SpaceId, };
+
 export type FadingItem = { exerciseId: ExerciseId, prompt: string, 
 /**
  * Deck names from the top, e.g. `["Биохимия", "Цикл Кребса"]`.
@@ -113,6 +115,24 @@ path: Array<string>, retention: number,
  * Whole days past due; 0 when due today.
  */
 overdueDays: number, };
+
+export type ImportPreview = { title: string, description: string | null, decks: Array<PreviewDeck>, 
+/**
+ * Exercises that will be imported.
+ */
+exercises: number, 
+/**
+ * Exercises left out for problems.
+ */
+rejected: number, pictures: number, issues: Array<PackIssue>, };
+
+export type ImportReport = { spaceId: SpaceId, decksCreated: number, exercisesAdded: number, 
+/**
+ * Already in the library, so not added again.
+ */
+duplicates: number, rejected: number, pictures: number, };
+
+export type ImportTarget = { "type": "space", id: SpaceId, } | { "type": "new_space", name: string, };
 
 export type IntervalPreview = { rating: Rating, seconds: number, };
 
@@ -140,7 +160,19 @@ export type Outcome = { verdict: Verdict,
  */
 correct: number, total: number, };
 
+export type PackIssue = { 
+/**
+ * Where: "Биохимия › Цикл Кребса, упражнение 3".
+ */
+at: string, 
+/**
+ * Field inside the exercise, e.g. `options[1].text`; empty for the whole exercise.
+ */
+path: string, message: string, };
+
 export type Pair = { left: string, right: string, };
+
+export type PreviewDeck = { name: string, exercises: number, rejected: number, decks: Array<PreviewDeck>, };
 
 export type QueueCard = { exercise: ExerciseView, 
 /**

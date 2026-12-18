@@ -8,3 +8,4 @@ src-tauri/icons
 CHANGELOG.md
 ui/storybook-static
 ui/src/lib/bindings.ts
+docs/pack.schema.json

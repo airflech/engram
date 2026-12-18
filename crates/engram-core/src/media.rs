@@ -103,6 +103,40 @@ pub fn refs_in_text(text: &str) -> Vec<&str> {
 }
 
 impl Exercise {
+    /// The same exercise with each picture name replaced by `rename(name)`;
+    /// names it returns `None` for stay as they are.
+    #[must_use]
+    pub fn with_media_renamed(&self, rename: impl Fn(&str) -> Option<String>) -> Self {
+        fn walk(v: &mut serde_json::Value, rename: &dyn Fn(&str) -> Option<String>) {
+            match v {
+                serde_json::Value::String(text) => {
+                    for old in refs_in_text(&text.clone()) {
+                        if let Some(new) = rename(old) {
+                            for end in [")", " "] {
+                                *text = text.replace(
+                                    &format!("](media:{old}{end}"),
+                                    &format!("](media:{new}{end}"),
+                                );
+                            }
+                        }
+                    }
+                }
+                serde_json::Value::Array(items) => items.iter_mut().for_each(|x| walk(x, rename)),
+                serde_json::Value::Object(map) => map.values_mut().for_each(|x| walk(x, rename)),
+                _ => {}
+            }
+        }
+        let mut out = self.clone();
+        if let Content::ImageOcclusion { image, .. } = &mut out.content {
+            if let Some(new) = rename(image) {
+                *image = new;
+            }
+        }
+        let mut value = serde_json::to_value(&out).expect("an exercise serializes");
+        walk(&mut value, &rename);
+        serde_json::from_value(value).expect("renaming keeps the shape")
+    }
+
     /// Every picture this exercise shows, without repeats.
     pub fn media_refs(&self) -> Vec<&str> {
         let mut texts: Vec<&str> = self
@@ -196,6 +230,24 @@ mod tests {
         let text = "Сердце: ![разрез](media:a.png) и ![](media:b.jpg \"t\"), ссылка (media:c.png), ![x](media:)";
         assert_eq!(refs_in_text(text), ["a.png", "b.jpg"]);
         assert_eq!(refs_in_text("без картинок"), Vec::<&str>::new());
+    }
+
+    #[test]
+    fn renames_pictures_everywhere() {
+        let ex = Exercise {
+            content: Content::ImageOcclusion {
+                image: "s.png".into(),
+                regions: vec![],
+            },
+            explanation: Some("![a](media:s.png) и ![b](media:k.png \"t\") и (media:s.png)".into()),
+            hint: None,
+        };
+        let renamed = ex.with_media_renamed(|n| (n != "k.png").then(|| format!("H{n}")));
+        assert_eq!(renamed.media_refs(), ["Hs.png", "k.png"]);
+        assert_eq!(
+            renamed.explanation.as_deref(),
+            Some("![a](media:Hs.png) и ![b](media:k.png \"t\") и (media:s.png)")
+        );
     }
 
     #[test]
