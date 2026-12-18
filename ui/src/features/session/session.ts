@@ -1,4 +1,11 @@
-import type { AnswerResult, ExerciseId, Outcome, QueueCard, Rating } from "../../lib/bindings";
+import type {
+  AnswerResult,
+  ExerciseId,
+  Outcome,
+  QueueCard,
+  Rating,
+  Category,
+} from "../../lib/bindings";
 
 /** An exercise that comes back sooner than this is shown again in the same session. */
 export const AGAIN_WITHIN_MS = 20 * 60 * 1000;
@@ -91,4 +98,27 @@ export function shuffled<T>(items: readonly T[], seed: number): { item: T; index
     [out[i], out[j]] = [out[j] as (typeof out)[number], out[i] as (typeof out)[number]];
   }
   return out;
+}
+
+/** A mixed-up order of `n` items that is never already right, when it can be wrong at all. */
+export function mixedOrder(n: number, seed: number): number[] {
+  const order = shuffled(
+    Array.from({ length: n }, (_, i) => i),
+    seed,
+  ).map((x) => x.item);
+  if (n > 1 && order.every((x, i) => x === i)) order.push(order.shift() as number);
+  return order;
+}
+
+/** Move the entry at `from` to `to`, shifting the rest. */
+export function moved<T>(items: readonly T[], from: number, to: number): T[] {
+  const out = [...items];
+  const [x] = out.splice(from, 1);
+  out.splice(to, 0, x as T);
+  return out;
+}
+
+/** Every item of a grouping exercise, flattened in category order: the indexing grading uses. */
+export function itemsOf(categories: readonly Category[]): { text: string; category: number }[] {
+  return categories.flatMap((c, ci) => c.items.map((text) => ({ text, category: ci })));
 }

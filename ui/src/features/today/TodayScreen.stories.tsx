@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { App } from "../../App";
 import { sampleLibrary } from "../../fixtures/library";
 import { sampleToday } from "../../fixtures/today";
-import { createMemoryBackend } from "../../lib/memoryBackend";
+import { createMemoryBackend, type MemorySeed } from "../../lib/memoryBackend";
 import { TodayScreen } from "./TodayScreen";
 
 const meta: Meta = { title: "Экраны/Сегодня", parameters: { layout: "fullscreen" } };
@@ -36,6 +36,63 @@ export const Session: Story = {
   render: () => (
     <App
       backend={createMemoryBackend(sampleLibrary, { now })}
+      now={now}
+      initialRoute={{ name: "session" }}
+    />
+  ),
+};
+
+const structured: MemorySeed = {
+  spaces: [{ id: 1, name: "Школа" }],
+  decks: [{ id: 10, spaceId: 1, parentId: null, name: "Химия", position: 0 }],
+  exercises: [
+    {
+      id: 100,
+      deckId: 10,
+      exercise: {
+        kind: "ordering",
+        prompt: "Металлы по убыванию активности",
+        items: ["Калий", "Натрий", "Магний", "Цинк", "Медь"],
+      },
+      tags: [],
+    },
+    {
+      id: 101,
+      deckId: 10,
+      exercise: {
+        kind: "matching",
+        prompt: "Металл и цвет пламени",
+        pairs: [
+          { left: "Натрий", right: "жёлтый" },
+          { left: "Калий", right: "фиолетовый" },
+          { left: "Литий", right: "малиновый" },
+          { left: "Медь", right: "зелёный" },
+        ],
+      },
+      tags: [],
+    },
+    {
+      id: 102,
+      deckId: 10,
+      exercise: {
+        kind: "categorize",
+        prompt: "Щелочные или переходные?",
+        categories: [
+          { name: "Щелочные", items: ["Натрий", "Калий"] },
+          { name: "Переходные", items: ["Железо", "Медь", "Цинк"] },
+        ],
+        explanation: "Щелочные металлы — первая группа таблицы.",
+      },
+      tags: [],
+    },
+  ],
+};
+
+export const Structured: Story = {
+  name: "Повторение: порядок, пары, группы",
+  render: () => (
+    <App
+      backend={createMemoryBackend(structured, { now })}
       now={now}
       initialRoute={{ name: "session" }}
     />

@@ -170,17 +170,6 @@ describe("Session", () => {
           prompt: "Почему металлы проводят ток?",
           reference: "Свободные электроны",
         },
-        {
-          kind: "matching",
-          prompt: "Металл и цвет пламени",
-          pairs: [{ left: "Натрий", right: "жёлтый" }],
-        },
-        {
-          kind: "categorize",
-          prompt: "Разложите",
-          categories: [{ name: "Щелочные", items: ["Na"] }],
-        },
-        { kind: "ordering", prompt: "По активности", items: ["K", "Na"] },
       ),
     );
     const spy = vi.spyOn(backend, "answer");
@@ -196,26 +185,108 @@ describe("Session", () => {
     expect(screen.getByText("Свободные электроны")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /С трудом/ }));
 
-    expect(await screen.findByText("Что с чем связано:")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /Показать ответ/ }));
-    expect(
-      screen.getByText(/Отдельная проверка для этого типа появится позже/),
-    ).toBeInTheDocument();
-    await user.keyboard("3");
-    expect(await screen.findByText("Группы: Щелочные")).toBeInTheDocument();
-    await user.keyboard("{Enter}");
-    expect(screen.getByText("Щелочные:")).toBeInTheDocument();
-    await user.keyboard("3");
-    expect(await screen.findByText("Вспомните порядок")).toBeInTheDocument();
-    await user.keyboard(" ");
-    await user.keyboard("1");
-    expect(await screen.findByText("6 из 7")).toBeInTheDocument();
+    // "С трудом" brings it back within minutes.
+    expect(await screen.findByText("3 из 3")).toBeInTheDocument();
     expect(spy.mock.calls.map(([, a]) => (a.type === "self_rated" ? a.rating : a.type))).toEqual([
       "easy",
       "hard",
-      "good",
-      "good",
-      "again",
+    ]);
+  });
+
+  it("checks an order, pairs and groups, and shows what was wrong", async () => {
+    const { user, backend } = await begin(
+      seedOf(
+        { kind: "ordering", prompt: "По активности", items: ["Калий", "Натрий", "Медь"] },
+        {
+          kind: "matching",
+          prompt: "Металл и цвет пламени",
+          pairs: [
+            { left: "Натрий", right: "жёлтый" },
+            { left: "Калий", right: "фиолетовый" },
+            { left: "Медь", right: "зелёный" },
+          ],
+        },
+        {
+          kind: "categorize",
+          prompt: "Щелочные или нет?",
+          categories: [
+            { name: "Щелочные", items: ["Na", "K"] },
+            { name: "Переходные", items: ["Fe"] },
+          ],
+        },
+      ),
+    );
+    const spy = vi.spyOn(backend, "answer");
+
+    // Ordering: arrange with the arrow buttons into Калий, Натрий, Медь.
+    expect(screen.getByRole("heading", { name: "Расставьте по порядку" })).toBeInTheDocument();
+    const rows = () =>
+      within(screen.getByRole("list", { name: "Порядок" }))
+        .getAllByRole("listitem")
+        .map((li) => li.textContent?.replace(/[⋮↑↓\d]/g, "").trim());
+    const start = rows();
+    expect(start).not.toEqual(["Калий", "Натрий", "Медь"]);
+    expect(screen.getByRole("button", { name: `Выше: ${start[0]}` })).toBeDisabled();
+    const place = async (name: string, at: number) => {
+      while (rows().indexOf(name) > at)
+        await user.click(screen.getByRole("button", { name: `Выше: ${name}` }));
+      while (rows().indexOf(name) < at)
+        await user.click(screen.getByRole("button", { name: `Ниже: ${name}` }));
+    };
+    await place("Калий", 0);
+    expect(screen.getByRole("button", { name: "Ниже: Калий" })).toHaveFocus();
+    await place("Медь", 1);
+    expect(rows()).toEqual(["Калий", "Медь", "Натрий"]);
+    await user.click(screen.getByRole("button", { name: /^Проверить/ }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Неверно, верно 1 из 3");
+    expect(screen.getByText("на месте")).toBeInTheDocument();
+    expect(screen.getByText("должно быть 2-м")).toBeInTheDocument();
+    expect(screen.getByText("должно быть 3-м")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Дальше/ }));
+
+    // Matching: the first row is active; a match used twice swaps places.
+    expect(await screen.findByRole("heading", { name: "Сопоставьте пары" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^Проверить/ }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Сопоставьте все пары");
+    const left = (name: string) => screen.getByRole("button", { name: new RegExp(`^${name}`) });
+    expect(left("Натрий")).toHaveAttribute("aria-pressed", "true");
+    await user.click(screen.getByRole("button", { name: "фиолетовый" }));
+    expect(left("Калий")).toHaveAttribute("aria-pressed", "true");
+    await user.click(screen.getByRole("button", { name: "фиолетовый (уже к «Натрий»)" }));
+    expect(left("Натрий")).toHaveTextContent("?");
+    expect(left("Калий")).toHaveTextContent("фиолетовый");
+    await user.click(left("Натрий"));
+    await user.click(screen.getByRole("button", { name: "зелёный" }));
+    await user.click(screen.getByRole("button", { name: "жёлтый" }));
+    await user.click(screen.getByRole("button", { name: /^Проверить/ }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Неверно, верно 1 из 3");
+    expect(left("Натрий")).toHaveAttribute("data-state", "wrong");
+    expect(left("Натрий")).toHaveTextContent("верно: жёлтый");
+    expect(left("Калий")).toHaveAttribute("data-state", "right");
+    await user.click(screen.getByRole("button", { name: /Дальше/ }));
+
+    // Grouping: every item needs a group.
+    expect(
+      await screen.findByRole("heading", { name: "Разложите по группам" }),
+    ).toBeInTheDocument();
+    const group = (item: string, name: string) =>
+      within(screen.getByRole("group", { name: item })).getByRole("radio", { name });
+    await user.click(group("Na", "Щелочные"));
+    await user.click(screen.getByRole("button", { name: /^Проверить/ }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Разложите все элементы по группам");
+    await user.click(group("K", "Щелочные"));
+    await user.click(group("Fe", "Щелочные"));
+    await user.click(screen.getByRole("radio", { name: "Точно знаю" }));
+    await user.click(screen.getByRole("button", { name: /^Проверить/ }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Неверно, верно 2 из 3");
+    const fe = screen.getByText("Fe").closest("li") as HTMLElement;
+    expect(fe).toHaveAttribute("data-state", "wrong");
+    expect(fe).toHaveTextContent("Щелочные верно: Переходные");
+
+    expect(spy.mock.calls.map(([, a]) => (a.type === "response" ? a.response : null))).toEqual([
+      { kind: "ordering", order: [0, 2, 1] },
+      { kind: "matching", chosen: [2, 1, 0] },
+      { kind: "categorize", placement: [0, 0, 0] },
     ]);
   });
 
