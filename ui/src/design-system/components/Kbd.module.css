@@ -1,0 +1,12 @@
+.kbd {
+  font: 500 var(--text-xs) / 1 var(--font-ui);
+  padding: 3px 6px;
+  border-radius: 4px;
+  background: var(--color-ink-wash);
+  color: var(--color-text);
+}
+
+.onInk {
+  background: color-mix(in srgb, currentColor 18%, transparent);
+  color: inherit;
+}

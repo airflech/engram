@@ -1,0 +1,114 @@
+/*
+ * Design tokens of engram, direction "Traces".
+ * Colors mirror palette.ts (kept in sync by palette.test.ts).
+ */
+@import "@fontsource-variable/onest/index.css";
+@import "@fontsource-variable/literata/opsz.css";
+
+:root {
+  /* Type: Onest for the app, Literata for the learner's material. */
+  --font-ui: "Onest Variable", system-ui, sans-serif;
+  --font-matter: "Literata Variable", Georgia, serif;
+
+  /* Scale from a 16px base, ratio ~1.25, rounded to whole pixels. */
+  --text-xs: 0.8125rem; /* 13 */
+  --text-sm: 0.875rem; /* 14 */
+  --text-md: 1rem; /* 16 */
+  --text-lg: 1.25rem; /* 20 */
+  --text-xl: 1.875rem; /* 30, exercise prompts */
+  --text-2xl: 2.5rem; /* 40, page headline */
+  --leading-ui: 1.45;
+  --leading-matter: 1.55;
+
+  /* Spacing on a 4px grid. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+
+  /* Radii follow hierarchy: small marks < controls < windows. */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-pill: 999px;
+
+  --measure: 60ch;
+
+  /* Motion answers actions only; see prefers-reduced-motion below. */
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+}
+
+/* theme:light */
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --color-paper: #f3f5f4;
+  --color-sheet: #fafbfa;
+  --color-text: #23272b;
+  --color-muted: #5f676f;
+  --color-ink: #2b45d4;
+  --color-ink-faded: #5e6577;
+  --color-ink-trace: #aeb9ee;
+  --color-ink-wash: #e6eaf9;
+  --color-on-ink: #ffffff;
+  --color-rule: #dde2e0;
+  --color-error: #b83a4b;
+}
+
+/* theme:dark */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --color-paper: #171b21;
+  --color-sheet: #1f242b;
+  --color-text: #e4e8ec;
+  --color-muted: #9aa3ad;
+  --color-ink: #8c9dff;
+  --color-ink-faded: #959ba6;
+  --color-ink-trace: #3b4570;
+  --color-ink-wash: #252d45;
+  --color-on-ink: #10142b;
+  --color-rule: #2c323a;
+  --color-error: #f0828f;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-base: 0ms;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--color-paper);
+  color: var(--color-text);
+  font-family: var(--font-ui);
+  font-size: 100%;
+  line-height: var(--leading-ui);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}

@@ -1,0 +1,47 @@
+.item {
+  list-style: none;
+}
+
+.button {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-2);
+  border: 0;
+  background: transparent;
+  border-radius: var(--radius-sm);
+  padding: 7px 8px 7px calc(8px + var(--depth) * 16px);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.button:hover {
+  background: color-mix(in srgb, var(--color-ink-wash) 60%, transparent);
+}
+
+.button[aria-current] {
+  background: var(--color-ink-wash);
+}
+
+.name {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--retention-light);
+}
+
+.item[data-nested] .name {
+  font-weight: 400;
+}
+
+:global([data-theme="dark"]) .name {
+  color: var(--retention-dark);
+}
+
+.due {
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+}

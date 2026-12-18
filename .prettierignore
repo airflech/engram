@@ -6,3 +6,4 @@ ui/coverage
 src-tauri/gen
 src-tauri/icons
 CHANGELOG.md
+ui/storybook-static

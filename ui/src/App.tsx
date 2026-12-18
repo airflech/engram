@@ -1,4 +1,7 @@
 import { useEffect, useState } from "react";
+import { AppShell } from "./features/shell/AppShell";
+import { TopicTree } from "./features/shell/TopicTree";
+import { TodayEmpty, TodayScreen } from "./features/today/TodayScreen";
 import { getAppInfo, type AppInfo } from "./lib/api";
 
 type State =
@@ -6,11 +9,7 @@ type State =
   | { status: "ready"; info: AppInfo | null }
   | { status: "error"; message: string };
 
-/**
- * Placeholder shell for phase 0: proves the UI talks to the Rust core and
- * the database. The real design system arrives in phase 1.
- */
-export function App() {
+export function App({ now = () => new Date() }: { now?: () => Date }) {
   const [state, setState] = useState<State>({ status: "loading" });
 
   useEffect(() => {
@@ -22,29 +21,40 @@ export function App() {
   }, []);
 
   return (
-    <main className="shell">
-      <h1>engram</h1>
-      <p>Тренажёр памяти. Здесь появятся ваши темы и упражнения.</p>
-      <Status state={state} />
-    </main>
+    <AppShell sidebar={<TopicTree spaces={[]} onSelect={() => {}} />}>
+      <Body state={state} date={now()} />
+    </AppShell>
   );
 }
 
-function Status({ state }: { state: State }) {
+function Body({ state, date }: { state: State; date: Date }) {
   switch (state.status) {
     case "loading":
       return <p role="status">Открываем базу…</p>;
     case "error":
-      return <p role="alert">Не удалось открыть базу: {state.message}</p>;
+      return (
+        <p role="alert">Не удалось открыть базу: {state.message}. Перезапустите приложение.</p>
+      );
     case "ready":
-      if (!state.info) {
-        return <p role="status">Режим разработки интерфейса: ядро не подключено.</p>;
+      // Topics and exercises arrive in phase 3; until then a filled database
+      // can only mean nothing is due.
+      if (state.info && state.info.spaces > 0) {
+        return (
+          <TodayScreen
+            today={{ date, dueCount: 0, minutes: 0, spaces: [], fading: [] }}
+            onStart={() => {}}
+          />
+        );
       }
       return (
-        <p role="status">
-          Версия {state.info.version} · схема БД v{state.info.schemaVersion} · пространств:{" "}
-          {state.info.spaces}
-        </p>
+        <>
+          <TodayEmpty date={date} />
+          {!state.info && (
+            <p role="status" style={{ marginTop: 32, fontSize: 13, color: "var(--color-muted)" }}>
+              Режим разработки интерфейса: ядро не подключено.
+            </p>
+          )}
+        </>
       );
   }
 }

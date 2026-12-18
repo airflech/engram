@@ -22,3 +22,5 @@ Thumbs.db
 # Local env
 .env
 .env.*
+storybook-static/
+ui/.storybook/storybook.lock

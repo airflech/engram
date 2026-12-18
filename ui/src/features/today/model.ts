@@ -1,0 +1,67 @@
+import type { Retention } from "../../design-system/retention";
+
+export interface TopicSummary {
+  id: number;
+  name: string;
+  due: number;
+  retention: Retention;
+  children?: TopicSummary[];
+}
+
+export interface SpaceSummary {
+  id: number;
+  name: string;
+  topics: TopicSummary[];
+}
+
+export interface FadingExercise {
+  id: number;
+  prompt: string;
+  /** Path to the topic, e.g. ["Биохимия", "Цикл Кребса"]. */
+  path: string[];
+  retention: Retention;
+  /** Days past due; 0 means due today. */
+  overdueDays: number;
+}
+
+export interface TodaySummary {
+  date: Date;
+  dueCount: number;
+  minutes: number;
+  spaces: SpaceSummary[];
+  fading: FadingExercise[];
+}
+
+const plural = (n: number, one: string, few: string, many: string) => {
+  const mod10 = n % 10;
+  const mod100 = n % 100;
+  if (mod10 === 1 && mod100 !== 11) return one;
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return few;
+  return many;
+};
+
+export const exercisesWord = (n: number) => plural(n, "упражнение", "упражнения", "упражнений");
+export const minutesWord = (n: number) => plural(n, "минута", "минуты", "минут");
+/** After "около": genitive case. */
+const minutesAfterAbout = (n: number) => plural(n, "минуты", "минут", "минут");
+export const daysWord = (n: number) => plural(n, "день", "дня", "дней");
+
+/** "На сегодня 42 упражнения, около 18 минут" */
+export function headline(dueCount: number, minutes: number): string {
+  if (dueCount === 0) return "На сегодня всё повторено";
+  return `На сегодня ${dueCount} ${exercisesWord(dueCount)}, около ${minutes} ${minutesAfterAbout(minutes)}`;
+}
+
+export function overdueText(days: number): string {
+  if (days <= 0) return "на сегодня";
+  return `просрочено на ${days} ${daysWord(days)}`;
+}
+
+export function formatDay(date: Date): string {
+  const s = new Intl.DateTimeFormat("ru-RU", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  }).format(date);
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
