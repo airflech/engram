@@ -1,4 +1,5 @@
 import { Button } from "../../design-system/components";
+import { useShortcut } from "../../lib/useShortcut";
 import { Trace } from "../../design-system/components";
 import { formatDay, headline, overdueText, type TodaySummary } from "./model";
 import s from "./TodayScreen.module.css";
@@ -11,6 +12,7 @@ export interface TodayScreenProps {
 
 export function TodayScreen({ today, onStart }: TodayScreenProps) {
   const nothingDue = today.dueCount === 0;
+  useShortcut("Enter", () => onStart?.(), { enabled: Boolean(onStart) && !nothingDue });
   return (
     <div className={s.today}>
       <p className={s.date}>{formatDay(today.date)}</p>

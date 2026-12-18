@@ -95,7 +95,7 @@ describe("memory backend", () => {
   });
 
   it("limits new exercises per day", async () => {
-    const b = createMemoryBackend(sampleLibrary, 2);
+    const b = createMemoryBackend(sampleLibrary, { newPerDay: 2 });
     expect((await b.todaySummary()).dueCount).toBe(2);
   });
 

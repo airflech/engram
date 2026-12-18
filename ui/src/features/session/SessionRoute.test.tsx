@@ -1,0 +1,290 @@
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import type { Exercise } from "../../lib/bindings";
+import type { Backend } from "../../lib/backend";
+import { createMemoryBackend, type MemorySeed } from "../../lib/memoryBackend";
+import { NOW, renderApp } from "../../test/app";
+import { expectAccessible } from "../../test/axe";
+
+const seedOf = (...exercises: Exercise[]): MemorySeed => ({
+  spaces: [{ id: 1, name: "Школа" }],
+  decks: [
+    { id: 10, spaceId: 1, parentId: null, name: "Химия", position: 0 },
+    { id: 11, spaceId: 1, parentId: 10, name: "Металлы", position: 0 },
+  ],
+  exercises: exercises.map((exercise, i) => ({ id: 100 + i, deckId: 11, exercise, tags: [] })),
+});
+
+const begin = async (seed: MemorySeed, backend?: Backend) => {
+  const view = renderApp({ seed, ...(backend && { backend }), route: { name: "session" } });
+  await screen.findByRole("progressbar", { name: "Сессия" });
+  return view;
+};
+
+describe("Session", () => {
+  it("starts from Today and leaves at once when nothing was answered", async () => {
+    const { user } = renderApp({
+      seed: seedOf({ kind: "true_false", statement: "Железо — металл", answer: true }),
+    });
+    await screen.findByRole("button", { name: /Начать повторение/ });
+    await user.keyboard("{Enter}");
+    expect(await screen.findByText("1 из 1")).toBeInTheDocument();
+    expect(screen.getByText("Химия › Металлы")).toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Темы" })).not.toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(await screen.findByRole("button", { name: /Начать повторение/ })).toBeInTheDocument();
+  });
+
+  it("checks true or false with confidence, and explains", async () => {
+    const { user, container } = await begin(
+      seedOf({
+        kind: "true_false",
+        statement: "Ртуть — твёрдый металл",
+        answer: false,
+        explanation: "Ртуть при комнатной температуре жидкая.",
+        hint: "градусник",
+      }),
+    );
+    expect(screen.getByRole("heading", { name: "Верно или неверно?" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^Проверить/ }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Выберите: верно или неверно");
+    await user.keyboard("h");
+    expect(screen.getByText("градусник")).toBeInTheDocument();
+    await user.keyboard("2");
+    await user.click(screen.getByRole("radio", { name: "Точно знаю" }));
+    await expectAccessible(container);
+    await user.click(screen.getByRole("button", { name: /^Проверить/ }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Верно");
+    expect(screen.getByText("Ртуть при комнатной температуре жидкая.")).toBeInTheDocument();
+    expect(screen.getByText("Следующий раз — через 4 дня.")).toBeInTheDocument();
+    expect(screen.getByText("Неверно").closest("label")).toHaveAttribute("data-state", "right");
+    await user.click(screen.getByRole("button", { name: /Дальше/ }));
+    expect(await screen.findByRole("heading", { name: "На сегодня всё" })).toBeInTheDocument();
+    expect(
+      screen.getByText(/1 упражнение за 1 минуту. С первого раза вспомнилось 1 из 1./),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Готово" }));
+    expect(await screen.findByRole("navigation", { name: "Темы" })).toBeInTheDocument();
+  });
+
+  it("marks options, and brings a wrong answer back in the same session", async () => {
+    const { user } = await begin(
+      seedOf(
+        {
+          kind: "multiple_choice",
+          prompt: "Какие металлы щелочные?",
+          options: [
+            { text: "Натрий", correct: true },
+            { text: "Железо", correct: false },
+            { text: "Калий", correct: true },
+          ],
+        },
+        {
+          kind: "multiple_choice",
+          prompt: "Самый лёгкий металл?",
+          options: [
+            { text: "Литий", correct: true },
+            { text: "Свинец", correct: false },
+          ],
+        },
+      ),
+    );
+    expect(screen.getByRole("heading", { name: "Отметьте все верные ответы" })).toBeInTheDocument();
+    await user.click(screen.getByRole("checkbox", { name: /Натрий/ }));
+    await user.click(screen.getByRole("checkbox", { name: /Железо/ }));
+    await user.click(screen.getByRole("checkbox", { name: /Железо/ }));
+    await user.click(screen.getByRole("checkbox", { name: /Железо/ }));
+    await user.click(screen.getByRole("button", { name: /^Проверить/ }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Неверно");
+    expect(
+      screen.getByText("Вернётся через несколько минут, в этой же сессии."),
+    ).toBeInTheDocument();
+    const state = (name: string) =>
+      screen.getByText(name).closest("label")?.getAttribute("data-state");
+    expect([state("Натрий"), state("Железо"), state("Калий")]).toEqual([
+      "right",
+      "wrong",
+      "missed",
+    ]);
+    expect(screen.getByText("1 из 3")).toBeInTheDocument();
+    await user.keyboard("{Enter}");
+
+    expect(
+      await screen.findByRole("heading", { name: "Выберите верный ответ" }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^Проверить/ }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Выберите ответ");
+    const options = screen
+      .getAllByRole("radio")
+      .filter((r) => r.getAttribute("name") === "options");
+    const literal = options.findIndex((r) => r.closest("label")?.textContent?.includes("Литий"));
+    await user.keyboard(String(literal + 1));
+    expect(options[literal]).toBeChecked();
+    await user.keyboard("{Enter}");
+    expect(await screen.findByRole("status")).toHaveTextContent("Верно");
+    await user.click(screen.getByRole("button", { name: /Дальше/ }));
+
+    expect(await screen.findByText("3 из 3")).toBeInTheDocument();
+    expect(screen.getByText("Какие металлы щелочные?")).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(await screen.findByRole("heading", { name: "На сегодня всё" })).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("region", { name: "Забылось — вернётся скоро" })).getByText(
+        "Какие металлы щелочные?",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("checks typed answers and cloze gaps, forgiving typos", async () => {
+    const { user } = await begin(
+      seedOf(
+        { kind: "type_in", prompt: "Символ натрия?", answers: ["Na"] },
+        { kind: "cloze", text: "Железо ржавеет в {{c1::воде}} и на {{c2::воздухе::где мы дышим}}" },
+        { kind: "type_in", prompt: "Самый тугоплавкий металл", answers: ["вольфрам"] },
+      ),
+    );
+    await user.type(screen.getByLabelText("Ваш ответ"), "Na{Enter}");
+    expect(await screen.findByRole("status")).toHaveTextContent("Верно");
+    await user.keyboard("{Enter}");
+
+    expect(await screen.findByRole("heading", { name: "Вставьте пропуски" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Пропуск 1")).toHaveFocus();
+    await user.type(screen.getByLabelText("Пропуск 1"), "огне");
+    await user.type(screen.getByLabelText("Пропуск 2, подсказка: где мы дышим"), "воздухе{Enter}");
+    expect(await screen.findByRole("status")).toHaveTextContent("Неверно, верно 1 из 2");
+    expect(screen.getByText("огне").tagName).toBe("S");
+    expect(screen.getByText("воде")).toBeInTheDocument();
+    await user.keyboard("{Enter}");
+
+    await user.type(await screen.findByLabelText("Ваш ответ"), "вольфрем{Enter}");
+    expect(await screen.findByRole("status")).toHaveTextContent("Почти верно");
+    expect(screen.getByText(/Засчитано, но правильно пишется/)).toHaveTextContent("вольфрам");
+  });
+
+  it("reveals self-rated kinds and takes the rating from a key or a click", async () => {
+    const { user, backend } = await begin(
+      seedOf(
+        { kind: "flashcard", front: "Формула воды", back: "H₂O", reversible: false },
+        {
+          kind: "free_recall",
+          prompt: "Почему металлы проводят ток?",
+          reference: "Свободные электроны",
+        },
+        {
+          kind: "matching",
+          prompt: "Металл и цвет пламени",
+          pairs: [{ left: "Натрий", right: "жёлтый" }],
+        },
+        {
+          kind: "categorize",
+          prompt: "Разложите",
+          categories: [{ name: "Щелочные", items: ["Na"] }],
+        },
+        { kind: "ordering", prompt: "По активности", items: ["K", "Na"] },
+      ),
+    );
+    const spy = vi.spyOn(backend, "answer");
+    expect(screen.getByText("Формула воды")).toBeInTheDocument();
+    await user.keyboard(" ");
+    expect(await screen.findByText("H₂O")).toBeInTheDocument();
+    expect(await screen.findByText("1 дн")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Вспомнил/ })).toHaveFocus();
+    await user.keyboard("4");
+
+    await user.type(await screen.findByLabelText(/Ваш ответ/), "из-за электронов");
+    await user.click(screen.getByRole("button", { name: /Показать ответ/ }));
+    expect(screen.getByText("Свободные электроны")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /С трудом/ }));
+
+    expect(await screen.findByText("Что с чем связано:")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Показать ответ/ }));
+    expect(
+      screen.getByText(/Отдельная проверка для этого типа появится позже/),
+    ).toBeInTheDocument();
+    await user.keyboard("3");
+    expect(await screen.findByText("Группы: Щелочные")).toBeInTheDocument();
+    await user.keyboard("{Enter}");
+    expect(screen.getByText("Щелочные:")).toBeInTheDocument();
+    await user.keyboard("3");
+    expect(await screen.findByText("Вспомните порядок")).toBeInTheDocument();
+    await user.keyboard(" ");
+    await user.keyboard("1");
+    expect(await screen.findByText("6 из 7")).toBeInTheDocument();
+    expect(spy.mock.calls.map(([, a]) => (a.type === "self_rated" ? a.rating : a.type))).toEqual([
+      "easy",
+      "hard",
+      "good",
+      "good",
+      "again",
+    ]);
+  });
+
+  it("asks a two-way flashcard from either side", async () => {
+    const seed = seedOf(
+      ...Array.from({ length: 6 }, (_, i): Exercise => ({
+        kind: "flashcard",
+        front: `Вопрос ${i}`,
+        back: `Ответ ${i}`,
+        reversible: true,
+      })),
+    );
+    const { user } = await begin(seed);
+    const asked: string[] = [];
+    for (let i = 0; i < 6; i++) {
+      const q = await screen.findByText(/^(Вопрос|Ответ) \d$/);
+      asked.push(q.textContent?.split(" ")[0] ?? "");
+      await user.keyboard(" ");
+      await screen.findAllByText(/^(Вопрос|Ответ) \d$/);
+      await user.keyboard("3");
+    }
+    expect(new Set(asked)).toEqual(new Set(["Вопрос", "Ответ"]));
+  });
+
+  it("shows pictures and reports a failed answer", async () => {
+    const base = createMemoryBackend(
+      {
+        ...seedOf({
+          kind: "image_occlusion",
+          image: "c.png",
+          regions: [{ x: 0.1, y: 0.1, width: 0.2, height: 0.2, label: "ядро" }],
+        }),
+        media: { "c.png": "/c.png" },
+      },
+      { now: NOW },
+    );
+    let fail = true;
+    const backend: Backend = {
+      ...base,
+      answer: (...args) => (fail ? Promise.reject(new Error("disk")) : base.answer(...args)),
+    };
+    const { user } = await begin({}, backend);
+    expect(screen.getByRole("img", { name: "Схема" })).toHaveAttribute("src", "/c.png");
+    expect(screen.getByRole("list", { name: "Скрытые подписи" })).toHaveTextContent("1");
+    await user.keyboard(" ");
+    expect(screen.getByRole("list", { name: "Подписи" })).toHaveTextContent("ядро");
+    await user.keyboard("3");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Не удалось сохранить ответ");
+    fail = false;
+    await user.keyboard("3");
+    expect(await screen.findByRole("heading", { name: "На сегодня всё" })).toBeInTheDocument();
+  });
+
+  it("handles an empty queue and a queue that fails to load", async () => {
+    const { user } = renderApp({ seed: seedOf(), route: { name: "session" } });
+    expect(
+      await screen.findByRole("heading", { name: "На сегодня всё повторено" }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Готово" }));
+
+    const broken: Backend = {
+      ...createMemoryBackend(seedOf()),
+      todayQueue: () => Promise.reject(new Error("x")),
+    };
+    renderApp({ backend: broken, route: { name: "session" } });
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Не удалось собрать упражнения на сегодня.",
+    );
+    fireEvent.click(screen.getAllByRole("button", { name: "Вернуться" }).at(-1) as HTMLElement);
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+  });
+});

@@ -338,6 +338,27 @@ mod tests {
     }
 
     #[test]
+    fn auto_graded_kinds_may_be_rated_by_the_learner() {
+        // The session falls back to self-rating for kinds without their own fields yet.
+        let (mut app, a, _) = app();
+        let id = app
+            .storage_mut()
+            .add_exercise(a, &tf(1, true), &[])
+            .unwrap();
+        let r = app
+            .answer(
+                id,
+                &Answer::SelfRated {
+                    rating: Rating::Good,
+                },
+                1000,
+                t0(),
+            )
+            .unwrap();
+        assert_eq!((r.outcome, r.rating), (None, Rating::Good));
+    }
+
+    #[test]
     fn missing_exercise_is_a_storage_error() {
         let (mut app, _, _) = app();
         let err = app

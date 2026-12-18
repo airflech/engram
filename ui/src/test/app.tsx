@@ -12,7 +12,7 @@ export const NOW = () => new Date(2026, 11, 18, 9);
 /** Render the whole app on an in-memory library. */
 export function renderApp({
   seed = sampleLibrary,
-  backend = createMemoryBackend(seed),
+  backend = createMemoryBackend(seed, { now: NOW }),
   route,
 }: { seed?: MemorySeed; backend?: Backend; route?: Route } = {}) {
   const user = userEvent.setup();
