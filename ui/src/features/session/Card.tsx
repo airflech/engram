@@ -23,19 +23,12 @@ import { inWords, short } from "../../lib/interval";
 import { useMediaUrl } from "../../lib/mediaUrl";
 import { useShortcut } from "../../lib/useShortcut";
 import { ClozeQuestion, OptionsQuestion } from "./Questions";
-import { AGAIN_WITHIN_MS, shuffled } from "./session";
+import { CategorizeQuestion, MatchingQuestion, OrderingQuestion } from "./Structured";
+import { AGAIN_WITHIN_MS, itemsOf, mixedOrder, shuffled } from "./session";
 import s from "./Session.module.css";
 
-/** Kinds the learner rates after seeing the answer. Ordering, matching and grouping are rated this way until they get their own fields. */
-const SELF_RATED = new Set<Content["kind"]>([
-  "flashcard",
-  "free_recall",
-  "image_occlusion",
-  "ordering",
-  "matching",
-  "categorize",
-]);
-const NOT_YET = new Set<Content["kind"]>(["ordering", "matching", "categorize"]);
+/** Kinds the learner rates after seeing the answer; the rest are checked. */
+const SELF_RATED = new Set<Content["kind"]>(["flashcard", "free_recall", "image_occlusion"]);
 
 const CONFIDENCE = [
   { value: "guess", label: "Угадываю" },
@@ -67,11 +60,11 @@ function task(content: Content): string {
     case "type_in":
       return "Введите ответ";
     case "ordering":
-      return "Вспомните порядок";
+      return "Расставьте по порядку";
     case "matching":
-      return "Вспомните пары";
+      return "Сопоставьте пары";
     case "categorize":
-      return "Вспомните, что к какой группе относится";
+      return "Разложите по группам";
     case "image_occlusion":
       return "Назовите части под номерами";
     case "free_recall":
@@ -132,6 +125,27 @@ export function Card({ card, crumb, now, onAnswered, onNext }: CardProps) {
     [],
   );
 
+  // Pieces of ordering, matching and grouping, mixed once per showing.
+  const [sequence, setSequence] = useState<number[]>(() =>
+    content.kind === "ordering" ? mixedOrder(content.items.length, view.id) : [],
+  );
+  const [chosen, setChosen] = useState<(number | null)[]>(() =>
+    content.kind === "matching" ? content.pairs.map(() => null) : [],
+  );
+  const [placement, setPlacement] = useState<(number | null)[]>(() =>
+    content.kind === "categorize" ? itemsOf(content.categories).map(() => null) : [],
+  );
+  const pieces = useMemo(
+    () =>
+      content.kind === "matching"
+        ? mixedOrder(content.pairs.length, view.id)
+        : content.kind === "categorize"
+          ? mixedOrder(itemsOf(content.categories).length, view.id)
+          : [],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- decided once per showing
+    [],
+  );
+
   const elapsed = () => Math.round(performance.now() - shownAt);
 
   const response = (): Response | null => {
@@ -144,6 +158,16 @@ export function Card({ card, crumb, now, onAnswered, onNext }: CardProps) {
         return truth === null ? null : { kind: "true_false", answer: truth };
       case "type_in":
         return { kind: "type_in", answer: texts[0] ?? "" };
+      case "ordering":
+        return { kind: "ordering", order: sequence };
+      case "matching":
+        return chosen.every((x) => x !== null)
+          ? { kind: "matching", chosen: chosen as number[] }
+          : null;
+      case "categorize":
+        return placement.every((x) => x !== null)
+          ? { kind: "categorize", placement: placement as number[] }
+          : null;
       default:
         return null;
     }
@@ -154,7 +178,15 @@ export function Card({ card, crumb, now, onAnswered, onNext }: CardProps) {
     if (phase !== "ask" || self) return;
     const r = response();
     if (!r) {
-      setProblem(content.kind === "true_false" ? "Выберите: верно или неверно" : "Выберите ответ");
+      setProblem(
+        content.kind === "true_false"
+          ? "Выберите: верно или неверно"
+          : content.kind === "matching"
+            ? "Сопоставьте все пары"
+            : content.kind === "categorize"
+              ? "Разложите все элементы по группам"
+              : "Выберите ответ",
+      );
       return;
     }
     setProblem(null);
@@ -308,10 +340,39 @@ export function Card({ card, crumb, now, onAnswered, onNext }: CardProps) {
             className={s.picture}
           />
         )}
-        {NOT_YET.has(content.kind) && "prompt" in content && (
+        {content.kind === "ordering" && (
           <>
             <Matter className={s.question} text={content.prompt} />
-            {!revealed && <Jumbled content={content} seed={view.id} />}
+            <OrderingQuestion
+              items={content.items}
+              order={sequence}
+              onChange={setSequence}
+              checked={checked}
+            />
+          </>
+        )}
+        {content.kind === "matching" && (
+          <>
+            <Matter className={s.question} text={content.prompt} />
+            <MatchingQuestion
+              pairs={content.pairs}
+              rightOrder={pieces}
+              chosen={chosen}
+              onChange={setChosen}
+              checked={checked}
+            />
+          </>
+        )}
+        {content.kind === "categorize" && (
+          <>
+            <Matter className={s.question} text={content.prompt} />
+            <CategorizeQuestion
+              categories={content.categories}
+              itemOrder={pieces}
+              placement={placement}
+              onChange={setPlacement}
+              checked={checked}
+            />
           </>
         )}
 
@@ -378,11 +439,6 @@ export function Card({ card, crumb, now, onAnswered, onNext }: CardProps) {
         <section className={s.feedback} aria-label="Ответ">
           <Revealed content={content} reversed={reversed} />
           {ex.explanation && <Matter className={s.explanation} text={ex.explanation} />}
-          {NOT_YET.has(content.kind) && (
-            <p className={s.note}>
-              Отдельная проверка для этого типа появится позже. Пока оцените себя сами.
-            </p>
-          )}
           <div className={s.ratings} role="group" aria-label="Как вспомнилось?">
             {RATINGS.map((r, i) => {
               const seconds = intervals.find((x) => x.rating === r.rating)?.seconds;
@@ -471,64 +527,7 @@ function Revealed({ content, reversed }: { content: Content; reversed: boolean }
           <Matter className={s.answer} text={content.reference} />
         </div>
       );
-    case "ordering":
-      return (
-        <ol className={s.answerList}>
-          {content.items.map((x, i) => (
-            <li key={i}>
-              <Matter inline text={x} />
-            </li>
-          ))}
-        </ol>
-      );
-    case "matching":
-      return (
-        <ul className={s.answerList}>
-          {content.pairs.map((p, i) => (
-            <li key={i}>
-              <Matter inline text={p.left} /> — <Matter inline text={p.right} />
-            </li>
-          ))}
-        </ul>
-      );
-    case "categorize":
-      return (
-        <ul className={s.answerList}>
-          {content.categories.map((c, i) => (
-            <li key={i}>
-              <strong>{c.name}:</strong> {c.items.join(", ")}
-            </li>
-          ))}
-        </ul>
-      );
     default:
       return null;
   }
-}
-
-/** The pieces to put in order, pair up or group, mixed up, so there is something to recall from. */
-function Jumbled({ content, seed }: { content: Content; seed: number }) {
-  const pieces =
-    content.kind === "ordering"
-      ? content.items
-      : content.kind === "matching"
-        ? content.pairs.map((p) => p.left)
-        : content.kind === "categorize"
-          ? content.categories.flatMap((c) => c.items)
-          : [];
-  return (
-    <div className={s.jumbled}>
-      {content.kind === "matching" && <p className={s.answerLabel}>Что с чем связано:</p>}
-      {content.kind === "categorize" && (
-        <p className={s.answerLabel}>Группы: {content.categories.map((c) => c.name).join(", ")}</p>
-      )}
-      <ul className={s.pieces}>
-        {shuffled(pieces, seed).map(({ item, index }) => (
-          <li key={index}>
-            <Matter inline text={item} />
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
 }

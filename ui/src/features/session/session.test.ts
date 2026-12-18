@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
 import type { AnswerResult, QueueCard } from "../../lib/bindings";
-import { current, finished, next, record, shuffled, start, summarize } from "./session";
+import {
+  current,
+  finished,
+  itemsOf,
+  mixedOrder,
+  moved,
+  next,
+  record,
+  shuffled,
+  start,
+  summarize,
+} from "./session";
 
 const now = new Date(2026, 11, 18, 9);
 const card = (id: number): QueueCard => ({
@@ -61,5 +72,32 @@ describe("session", () => {
     expect(a.map((x) => x.item).sort()).toEqual(["a", "b", "c", "d", "e"]);
     expect(a.every(({ item, index }) => ["a", "b", "c", "d", "e"][index] === item)).toBe(true);
     expect(shuffled([], 0)).toEqual([]);
+  });
+});
+
+describe("pieces of structured exercises", () => {
+  it("mixes an order that is never already right", () => {
+    for (let seed = 0; seed < 50; seed++) {
+      const order = mixedOrder(3, seed);
+      expect([...order].sort()).toEqual([0, 1, 2]);
+      expect(order).not.toEqual([0, 1, 2]);
+    }
+    expect(mixedOrder(1, 5)).toEqual([0]);
+    expect(mixedOrder(0, 5)).toEqual([]);
+  });
+
+  it("moves an entry and flattens groups in grading order", () => {
+    expect(moved(["a", "b", "c", "d"], 3, 1)).toEqual(["a", "d", "b", "c"]);
+    expect(moved(["a", "b", "c"], 0, 2)).toEqual(["b", "c", "a"]);
+    expect(
+      itemsOf([
+        { name: "A", items: ["x", "y"] },
+        { name: "B", items: ["z"] },
+      ]),
+    ).toEqual([
+      { text: "x", category: 0 },
+      { text: "y", category: 0 },
+      { text: "z", category: 1 },
+    ]);
   });
 });
