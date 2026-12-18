@@ -2,13 +2,21 @@
 //!
 //! The database is a single file in the user's data folder. The schema is
 //! versioned with `PRAGMA user_version` and upgraded by the embedded
-//! migrations in order, each inside its own transaction.
+//! migrations in order, each inside its own transaction. Times are stored
+//! as Unix seconds in UTC.
 
+mod decks;
+mod exercises;
 mod migrations;
+mod reviews;
 mod spaces;
 
+pub use decks::Deck;
+pub use exercises::StoredExercise;
+pub use reviews::{DueItem, ReviewRecord};
 pub use spaces::Space;
 
+use engram_core::Issue;
 use rusqlite::Connection;
 use std::path::Path;
 
@@ -31,10 +39,39 @@ pub enum StorageError {
     /// Input did not pass validation.
     #[error("invalid input: {0}")]
     Invalid(&'static str),
+    /// A name is already used next to the item being saved.
+    #[error("name already exists: {0}")]
+    Duplicate(String),
+    /// The referenced item does not exist.
+    #[error("{0} not found")]
+    NotFound(&'static str),
+    /// The exercise content is not valid.
+    #[error("invalid exercise: {}", .0.iter().map(ToString::to_string).collect::<Vec<_>>().join("; "))]
+    InvalidExercise(Vec<Issue>),
+    /// Stored JSON could not be read back; the file is damaged or edited by hand.
+    #[error("corrupt record: {0}")]
+    Corrupt(String),
 }
 
 /// Result type of the storage layer.
 pub type Result<T> = std::result::Result<T, StorageError>;
+
+/// Case-insensitive key of a name, correct for any alphabet.
+pub(crate) fn name_key(name: &str) -> String {
+    name.trim().to_lowercase()
+}
+
+/// Map a UNIQUE constraint failure to a friendly duplicate error.
+pub(crate) fn unique_violation(err: rusqlite::Error, name: &str) -> StorageError {
+    match &err {
+        rusqlite::Error::SqliteFailure(e, _)
+            if e.extended_code.get() == rusqlite::ffi::SQLITE_CONSTRAINT_UNIQUE =>
+        {
+            StorageError::Duplicate(name.to_owned())
+        }
+        _ => StorageError::Sqlite(err),
+    }
+}
 
 /// Handle to an engram database.
 #[derive(Debug)]
@@ -65,5 +102,18 @@ impl Storage {
     /// Schema version of the open database.
     pub fn schema_version(&self) -> Result<u32> {
         migrations::current_version(&self.conn)
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod test_util {
+    use super::*;
+    use engram_core::{DeckId, SpaceId};
+
+    pub fn storage_with_deck() -> (Storage, SpaceId, DeckId) {
+        let s = Storage::open_in_memory().unwrap();
+        let space = s.create_space("Биология").unwrap();
+        let deck = s.create_deck(space.id, None, "Клетка").unwrap();
+        (s, space.id, deck.id)
     }
 }

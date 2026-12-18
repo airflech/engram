@@ -9,6 +9,7 @@ use std::str::FromStr;
 /// Kinds are ordered from recognition to free recall: later kinds demand
 /// more effort from memory and therefore strengthen it more.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum ExerciseKind {
     /// Question on the front, answer on the back.

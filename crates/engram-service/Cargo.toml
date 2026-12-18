@@ -1,0 +1,28 @@
+[package]
+name = "engram-service"
+description = "Use cases of engram: today's queue, answering, summaries. Glues core, scheduler and storage."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[features]
+# Derive TypeScript types for the desktop UI (see src-tauri bindings test).
+ts = ["dep:ts-rs", "engram-core/ts", "ts-rs/chrono-impl"]
+
+[dependencies]
+ts-rs = { workspace = true, optional = true }
+engram-core.workspace = true
+engram-scheduler.workspace = true
+engram-storage.workspace = true
+chrono.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

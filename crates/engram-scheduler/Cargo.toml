@@ -1,0 +1,21 @@
+[package]
+name = "engram-scheduler"
+description = "Spaced-repetition scheduling for engram behind a replaceable trait; FSRS by default."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+engram-core.workspace = true
+chrono.workspace = true
+rs-fsrs.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true
