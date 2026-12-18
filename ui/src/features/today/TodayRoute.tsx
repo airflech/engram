@@ -12,11 +12,20 @@ import s from "./TodayScreen.module.css";
 export function TodayRoute({ now }: { now: () => Date }) {
   const { state } = useLibrary();
   const [creating, setCreating] = useState(false);
+  const { go } = useNavigation();
   if (state.status !== "ready") return null;
   const { summary } = state;
   const hasTopics = summary.spaces.some((sp) => sp.decks.length > 0);
 
-  if (hasTopics) return <TodayScreen today={toTodayView(summary, now())} />;
+  if (hasTopics) {
+    const today = toTodayView(summary, now());
+    return (
+      <TodayScreen
+        today={today}
+        {...(today.dueCount > 0 && { onStart: () => go({ name: "session" }) })}
+      />
+    );
+  }
   if (creating) return <FirstTopic onCancel={() => setCreating(false)} />;
   return <TodayEmpty date={now()} onCreate={() => setCreating(true)} />;
 }

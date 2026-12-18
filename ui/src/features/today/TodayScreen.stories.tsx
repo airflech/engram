@@ -30,3 +30,14 @@ export const Library: Story = {
   name: "Приложение на демо-данных",
   render: () => <App backend={createMemoryBackend(sampleLibrary)} now={now} />,
 };
+
+export const Session: Story = {
+  name: "Повторение",
+  render: () => (
+    <App
+      backend={createMemoryBackend(sampleLibrary, { now })}
+      now={now}
+      initialRoute={{ name: "session" }}
+    />
+  ),
+};

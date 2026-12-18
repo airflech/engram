@@ -1,5 +1,6 @@
 import { ApiError } from "./api";
 import type { Backend } from "./backend";
+import { grade, ratingFor } from "./grade";
 import { EXTENSION, MAX_MEDIA_BYTES, MIME, sniffMedia } from "./media";
 import type {
   Content,
@@ -11,6 +12,7 @@ import type {
   Issue,
   MediaInfo,
   QueueCard,
+  Rating,
   SpaceId,
   TodaySummary,
 } from "./bindings";
@@ -54,6 +56,10 @@ function dataUrl(bytes: Uint8Array, mime: string): string {
   return `data:${mime};base64,${btoa(binary)}`;
 }
 
+/** Simplified intervals: the first steps of FSRS for new material. */
+const RATINGS = ["again", "hard", "good", "easy"] as const;
+const SECONDS: Record<Rating, number> = { again: 60, hard: 360, good: 86_400, easy: 4 * 86_400 };
+
 const key = (name: string) => name.trim().toLocaleLowerCase("ru");
 const fail = (kind: ApiError["kind"], message: string, issues: Issue[] = []): never => {
   throw new ApiError({ kind, message, issues });
@@ -86,7 +92,16 @@ function cleanTags(tags: string[]): string[] {
  * development, in Storybook and in tests. It follows the core's rules for
  * names and trees; scheduling is simplified: every unreviewed exercise is due.
  */
-export function createMemoryBackend(seed: MemorySeed = {}, newPerDay = 20): Backend {
+export interface MemoryOptions {
+  newPerDay?: number;
+  /** The clock answers are scheduled from; tests pin it. */
+  now?: () => Date;
+}
+
+export function createMemoryBackend(
+  seed: MemorySeed = {},
+  { newPerDay = 20, now = () => new Date() }: MemoryOptions = {},
+): Backend {
   const spaces: Space[] = structuredClone(seed.spaces ?? []);
   const decks: Deck[] = structuredClone(seed.decks ?? []);
   const exercises: Stored[] = (seed.exercises ?? []).map((e) => ({
@@ -190,22 +205,27 @@ export function createMemoryBackend(seed: MemorySeed = {}, newPerDay = 20): Back
         };
       }),
     todayQueue: () => run(queue),
-    answer: (id) =>
+    answer: (id, answer) =>
       run(() => {
-        stored(id).reviewed = true;
+        const e = stored(id);
+        const outcome = answer.type === "response" ? grade(e.exercise, answer.response) : null;
+        if (answer.type === "response" && !outcome)
+          fail("wrong_answer_type", "ответ не подходит к этому типу упражнения");
+        const rating =
+          answer.type === "response" && outcome
+            ? ratingFor(outcome.verdict, answer.confidence)
+            : answer.type === "self_rated"
+              ? answer.rating
+              : "good";
+        e.reviewed = true;
         return {
-          outcome: null,
-          rating: "good" as const,
-          nextDue: new Date(Date.now() + 86_400_000).toISOString(),
+          outcome,
+          rating,
+          nextDue: new Date(now().getTime() + SECONDS[rating] * 1000).toISOString(),
         };
       }),
     previewIntervals: () =>
-      resolve([
-        { rating: "again" as const, seconds: 60 },
-        { rating: "hard" as const, seconds: 360 },
-        { rating: "good" as const, seconds: 86_400 },
-        { rating: "easy" as const, seconds: 4 * 86_400 },
-      ]),
+      resolve(RATINGS.map((rating) => ({ rating, seconds: SECONDS[rating] }))),
 
     createSpace: (raw) =>
       run(() => {

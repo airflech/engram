@@ -3,6 +3,7 @@ import { DeckScreen } from "./features/deck/DeckScreen";
 import { ExerciseEditor } from "./features/editor/ExerciseEditor";
 import { LibraryProvider, useLibrary } from "./features/library/library";
 import { Sidebar } from "./features/library/Sidebar";
+import { SessionRoute } from "./features/session/SessionRoute";
 import { AppShell } from "./features/shell/AppShell";
 import { TodayRoute } from "./features/today/TodayRoute";
 import { BackendProvider, type Backend } from "./lib/backend";
@@ -20,15 +21,25 @@ export function App({ backend, demo = false, now = () => new Date(), initialRout
     <BackendProvider backend={backend}>
       <LibraryProvider>
         <NavigationProvider {...(initialRoute && { initial: initialRoute })}>
-          <AppShell
-            sidebar={<Sidebar />}
-            {...(demo && { notice: "Демо-данные: ядро не подключено, изменения не сохраняются" })}
-          >
-            <Main now={now} />
-          </AppShell>
+          <Shell demo={demo} now={now} />
         </NavigationProvider>
       </LibraryProvider>
     </BackendProvider>
+  );
+}
+
+/** A session takes the whole window; everything else sits beside the topic tree. */
+function Shell({ demo, now }: { demo: boolean; now: () => Date }) {
+  const { route } = useNavigation();
+  const { state } = useLibrary();
+  if (route.name === "session" && state.status === "ready") return <SessionRoute now={now} />;
+  return (
+    <AppShell
+      sidebar={<Sidebar />}
+      {...(demo && { notice: "Демо-данные: ядро не подключено, изменения не сохраняются" })}
+    >
+      <Main now={now} />
+    </AppShell>
   );
 }
 
@@ -41,6 +52,7 @@ function Main({ now }: { now: () => Date }) {
   }
   switch (route.name) {
     case "today":
+    case "session":
       return <TodayRoute now={now} />;
     case "deck":
       return <DeckScreen key={route.deckId} deckId={route.deckId} />;

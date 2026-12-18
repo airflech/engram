@@ -23,6 +23,11 @@
   border-color: var(--color-ink);
 }
 
+/* The box shows focus; the bare field inside must not draw a second ring. */
+.input:focus-visible {
+  outline: none;
+}
+
 .box[data-invalid] {
   border-color: var(--color-error);
 }

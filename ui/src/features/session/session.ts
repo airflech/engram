@@ -1,0 +1,94 @@
+import type { AnswerResult, ExerciseId, Outcome, QueueCard, Rating } from "../../lib/bindings";
+
+/** An exercise that comes back sooner than this is shown again in the same session. */
+export const AGAIN_WITHIN_MS = 20 * 60 * 1000;
+/** How many times one exercise may be shown in a session. */
+export const MAX_SHOWINGS = 3;
+
+export interface Answered {
+  id: ExerciseId;
+  rating: Rating;
+  outcome: Outcome | null;
+  durationMs: number;
+  /** Shown again later in this session. */
+  again: boolean;
+}
+
+export interface Session {
+  /** Cards in the order they are shown; the current one is at `position`. */
+  cards: QueueCard[];
+  position: number;
+  answered: Answered[];
+}
+
+export const start = (queue: readonly QueueCard[]): Session => ({
+  cards: [...queue],
+  position: 0,
+  answered: [],
+});
+
+export const current = (s: Session): QueueCard | undefined => s.cards[s.position];
+export const finished = (s: Session): boolean => s.position >= s.cards.length;
+
+/** Record an answer; an exercise due again within minutes goes to the end of the queue. */
+export function record(s: Session, result: AnswerResult, durationMs: number, now: Date): Session {
+  const card = current(s);
+  if (!card) return s;
+  const id = card.exercise.id;
+  const showings = s.cards.filter((c) => c.exercise.id === id).length;
+  const again =
+    new Date(result.nextDue).getTime() - now.getTime() < AGAIN_WITHIN_MS && showings < MAX_SHOWINGS;
+  return {
+    cards: again ? [...s.cards, card] : s.cards,
+    position: s.position,
+    answered: [
+      ...s.answered,
+      { id, rating: result.rating, outcome: result.outcome, durationMs, again },
+    ],
+  };
+}
+
+export const next = (s: Session): Session => ({ ...s, position: s.position + 1 });
+
+export interface Summary {
+  /** Distinct exercises answered. */
+  exercises: number;
+  /** Answered right the first time they came up. */
+  firstTry: number;
+  minutes: number;
+  /** Exercises forgotten at least once, in the order they came up. */
+  forgotten: ExerciseId[];
+}
+
+export function summarize(answered: readonly Answered[]): Summary {
+  const first = new Map<ExerciseId, Answered>();
+  const forgotten: ExerciseId[] = [];
+  for (const a of answered) {
+    if (!first.has(a.id)) first.set(a.id, a);
+    if (a.rating === "again" && !forgotten.includes(a.id)) forgotten.push(a.id);
+  }
+  const ms = answered.reduce((sum, a) => sum + a.durationMs, 0);
+  return {
+    exercises: first.size,
+    firstTry: [...first.values()].filter((a) => a.rating !== "again").length,
+    minutes: Math.max(answered.length ? 1 : 0, Math.round(ms / 60_000)),
+    forgotten,
+  };
+}
+
+/** A stable shuffle: the same exercise shows its options in the same order within a day. */
+export function shuffled<T>(items: readonly T[], seed: number): { item: T; index: number }[] {
+  let t = seed >>> 0 || 1;
+  const random = () => {
+    t = (t + 0x6d2b79f5) >>> 0;
+    let r = Math.imul(t ^ (t >>> 15), 1 | t);
+    r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r;
+    return ((r ^ (r >>> 14)) >>> 0) / 4_294_967_296;
+  };
+  const out = items.map((item, index) => ({ item, index }));
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [out[i], out[j]] = [out[j] as (typeof out)[number], out[i] as (typeof out)[number]];
+  }
+  return out;
+}

@@ -106,7 +106,7 @@ describe("App", () => {
     expect(
       await screen.findByRole("heading", { name: "На сегодня 7 упражнений, около 3 минут" }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Начать повторение/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Начать повторение/ })).toBeEnabled();
     await expectAccessible(container);
   });
 });
