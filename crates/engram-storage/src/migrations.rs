@@ -5,7 +5,10 @@ use rusqlite::Connection;
 
 /// Migrations in order; the schema version is the index of the last one
 /// applied, counted from 1. Never edit a released migration: add a new one.
-const MIGRATIONS: &[&str] = &[include_str!("../migrations/0001_initial.sql")];
+const MIGRATIONS: &[&str] = &[
+    include_str!("../migrations/0001_initial.sql"),
+    include_str!("../migrations/0002_scheduler_state.sql"),
+];
 
 /// Latest schema version this build knows.
 #[allow(clippy::cast_possible_truncation)] // A handful of migrations, never 2^32.
@@ -58,6 +61,26 @@ mod tests {
             .unwrap();
         let err = run(&mut conn).unwrap_err();
         assert!(matches!(err, StorageError::SchemaTooNew { .. }));
+    }
+
+    #[test]
+    fn upgrades_a_version_1_database_in_place() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("v1.db");
+        {
+            let conn = Connection::open(&path).unwrap();
+            conn.execute_batch(MIGRATIONS[0]).unwrap();
+            conn.pragma_update(None, "user_version", 1).unwrap();
+            conn.execute("INSERT INTO spaces (name) VALUES ('Old')", [])
+                .unwrap();
+        }
+        let s = Storage::open(&path).unwrap();
+        assert_eq!(s.schema_version().unwrap(), LATEST);
+        assert_eq!(
+            s.list_spaces().unwrap()[0].name,
+            "Old",
+            "data survives the upgrade"
+        );
     }
 
     #[test]

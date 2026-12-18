@@ -9,6 +9,10 @@ repository.workspace = true
 publish = false
 
 [dependencies]
+engram-core.workspace = true
+engram-scheduler.workspace = true
+chrono.workspace = true
+serde_json.workspace = true
 rusqlite.workspace = true
 thiserror.workspace = true
 

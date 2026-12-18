@@ -8,7 +8,12 @@ license.workspace = true
 repository.workspace = true
 publish = false
 
+[features]
+# Derive TypeScript types for the desktop UI (see src-tauri bindings test).
+ts = ["dep:ts-rs"]
+
 [dependencies]
+ts-rs = { workspace = true, optional = true }
 serde.workspace = true
 thiserror.workspace = true
 unicode-normalization.workspace = true

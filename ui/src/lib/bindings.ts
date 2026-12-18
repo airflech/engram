@@ -1,0 +1,167 @@
+// Generated from the Rust types by `UPDATE_BINDINGS=1 cargo test -p engram-app bindings`.
+// Do not edit by hand.
+
+export type Answer = { "type": "response", response: Response, confidence: Confidence | null, } | { "type": "self_rated", rating: Rating, };
+
+export type AnswerResult = { 
+/**
+ * Automatic grading, if the kind is auto-graded.
+ */
+outcome: Outcome | null, rating: Rating, nextDue: string, };
+
+export type AppInfo = { version: string, schemaVersion: number, spaces: number, };
+
+export type Category = { name: string, items: Array<string>, };
+
+export type ChoiceOption = { text: string, correct: boolean, };
+
+export type CommandError = { kind: ErrorKind, 
+/**
+ * Developer-facing detail; the UI words its own message from `kind`.
+ */
+message: string, 
+/**
+ * Field-level problems for `invalid_exercise`.
+ */
+issues: Array<Issue>, };
+
+export type Confidence = "guess" | "likely" | "sure";
+
+export type Content = { "kind": "flashcard", front: string, back: string, 
+/**
+ * Also ask back → front.
+ */
+reversible: boolean, } | { "kind": "cloze", text: string, } | { "kind": "multiple_choice", prompt: string, options: Array<ChoiceOption>, } | { "kind": "true_false", statement: string, answer: boolean, } | { "kind": "type_in", prompt: string, 
+/**
+ * Every accepted answer; the first is shown as the reference.
+ */
+answers: Array<string>, } | { "kind": "ordering", prompt: string, 
+/**
+ * Items in the correct order.
+ */
+items: Array<string>, } | { "kind": "matching", prompt: string, pairs: Array<Pair>, } | { "kind": "categorize", prompt: string, categories: Array<Category>, } | { "kind": "image_occlusion", 
+/**
+ * Media file name inside the pack or the media store.
+ */
+image: string, regions: Array<Region>, } | { "kind": "free_recall", prompt: string, 
+/**
+ * Model answer to compare with.
+ */
+reference: string, };
+
+export type DeckId = number;
+
+export type DeckSummary = { id: DeckId, parentId: DeckId | null, name: string, depth: number, 
+/**
+ * Due reviews and available new exercises in this deck itself.
+ */
+due: number, 
+/**
+ * Average recall now over this deck and its sub-decks; `None` until
+ * something in it has been reviewed.
+ */
+retention: number | null, };
+
+export type ErrorKind = "not_found" | "duplicate" | "invalid" | "invalid_exercise" | "wrong_answer_type" | "internal";
+
+export type Exercise = { 
+/**
+ * Shown after answering: why the answer is what it is.
+ */
+explanation?: string | null, 
+/**
+ * Offered before answering, on request.
+ */
+hint?: string | null, } & ({ "kind": "flashcard", front: string, back: string, 
+/**
+ * Also ask back → front.
+ */
+reversible: boolean, } | { "kind": "cloze", text: string, } | { "kind": "multiple_choice", prompt: string, options: Array<ChoiceOption>, } | { "kind": "true_false", statement: string, answer: boolean, } | { "kind": "type_in", prompt: string, 
+/**
+ * Every accepted answer; the first is shown as the reference.
+ */
+answers: Array<string>, } | { "kind": "ordering", prompt: string, 
+/**
+ * Items in the correct order.
+ */
+items: Array<string>, } | { "kind": "matching", prompt: string, pairs: Array<Pair>, } | { "kind": "categorize", prompt: string, categories: Array<Category>, } | { "kind": "image_occlusion", 
+/**
+ * Media file name inside the pack or the media store.
+ */
+image: string, regions: Array<Region>, } | { "kind": "free_recall", prompt: string, 
+/**
+ * Model answer to compare with.
+ */
+reference: string, });
+
+export type ExerciseId = number;
+
+export type ExerciseKind = "flashcard" | "cloze" | "multiple_choice" | "true_false" | "type_in" | "ordering" | "matching" | "categorize" | "image_occlusion" | "free_recall";
+
+export type ExerciseView = { id: ExerciseId, deckId: DeckId, exercise: Exercise, tags: Array<string>, createdAt: string, };
+
+export type FadingItem = { exerciseId: ExerciseId, prompt: string, 
+/**
+ * Deck names from the top, e.g. `["Биохимия", "Цикл Кребса"]`.
+ */
+path: Array<string>, retention: number, 
+/**
+ * Whole days past due; 0 when due today.
+ */
+overdueDays: number, };
+
+export type IntervalPreview = { rating: Rating, seconds: number, };
+
+export type Issue = { 
+/**
+ * Where, e.g. `options[2].text`.
+ */
+path: string, 
+/**
+ * What is wrong, in Russian, for the person fixing it.
+ */
+message: string, };
+
+export type Outcome = { verdict: Verdict, 
+/**
+ * Parts answered right, e.g. gaps or pairs.
+ */
+correct: number, total: number, };
+
+export type Pair = { left: string, right: string, };
+
+export type QueueCard = { exercise: ExerciseView, 
+/**
+ * Recall probability now; `null` for new material.
+ */
+retrievability: number | null, };
+
+export type Rating = "again" | "hard" | "good" | "easy";
+
+export type Region = { x: number, y: number, width: number, height: number, label: string, };
+
+export type Response = { "kind": "cloze", answers: Array<string>, } | { "kind": "multiple_choice", selected: Array<number>, } | { "kind": "true_false", answer: boolean, } | { "kind": "type_in", answer: string, } | { "kind": "ordering", order: Array<number>, } | { "kind": "matching", chosen: Array<number>, } | { "kind": "categorize", placement: Array<number>, };
+
+export type SpaceId = number;
+
+export type SpaceSummary = { id: SpaceId, name: string, 
+/**
+ * Parents before children, in sidebar order.
+ */
+decks: Array<DeckSummary>, };
+
+export type TodaySummary = { 
+/**
+ * Reviews due plus new exercises available today.
+ */
+dueCount: number, newCount: number, 
+/**
+ * Estimated minutes for the whole queue, rounded up.
+ */
+minutes: number, spaces: Array<SpaceSummary>, 
+/**
+ * Weakest due exercises, weakest first.
+ */
+fading: Array<FadingItem>, };
+
+export type Verdict = "correct" | "almost_correct" | "incorrect";

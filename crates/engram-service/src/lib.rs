@@ -1,0 +1,389 @@
+//! Use cases of engram.
+//!
+//! Each public method is one thing a learner does ("start today's review",
+//! "answer this exercise"). The desktop shell calls only this crate, never
+//! storage or the scheduler directly, so every rule lives in one tested
+//! place.
+
+mod queue;
+mod summary;
+
+pub use queue::{interleave, QueueItem};
+pub use summary::{DeckSummary, FadingItem, SpaceSummary, TodaySummary};
+
+use chrono::{DateTime, Duration, Utc};
+use engram_core::{
+    grade, rating_for, Confidence, ExerciseId, GradeError, Outcome, Rating, Response,
+};
+use engram_scheduler::{Fsrs, MemoryState, Scheduler};
+use engram_storage::{ReviewRecord, Storage, StorageError};
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, thiserror::Error)]
+pub enum ServiceError {
+    #[error(transparent)]
+    Storage(#[from] StorageError),
+    #[error(transparent)]
+    Grade(#[from] GradeError),
+}
+
+pub type Result<T> = std::result::Result<T, ServiceError>;
+
+/// Learner settings that shape the daily queue.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct StudySettings {
+    /// New exercises introduced per day.
+    pub new_per_day: u32,
+    /// Upper bound of reviews in one queue.
+    pub max_reviews: u32,
+    /// Average seconds per exercise, for the time estimate.
+    pub seconds_per_exercise: u32,
+}
+
+impl Default for StudySettings {
+    fn default() -> Self {
+        Self {
+            new_per_day: 20,
+            max_reviews: 500,
+            seconds_per_exercise: 25,
+        }
+    }
+}
+
+/// How the learner answered.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Answer {
+    /// Auto-graded exercise: the response and the confidence given before checking.
+    Response {
+        response: Response,
+        confidence: Option<Confidence>,
+    },
+    /// Self-graded exercise (flashcard, free recall, occlusion): the learner's own rating.
+    SelfRated { rating: Rating },
+}
+
+/// What happened after an answer.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct AnswerResult {
+    /// Automatic grading, if the kind is auto-graded.
+    pub outcome: Option<Outcome>,
+    pub rating: Rating,
+    pub next_due: DateTime<Utc>,
+}
+
+/// The application: storage plus a scheduler plus settings.
+pub struct Engram<S: Scheduler = Fsrs> {
+    storage: Storage,
+    scheduler: S,
+    settings: StudySettings,
+}
+
+impl<S: Scheduler> std::fmt::Debug for Engram<S> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Engram")
+            .field("settings", &self.settings)
+            .finish_non_exhaustive()
+    }
+}
+
+impl Engram<Fsrs> {
+    pub fn new(storage: Storage) -> Self {
+        Self::with_scheduler(storage, Fsrs::default(), StudySettings::default())
+    }
+}
+
+impl<S: Scheduler> Engram<S> {
+    pub const fn with_scheduler(storage: Storage, scheduler: S, settings: StudySettings) -> Self {
+        Self {
+            storage,
+            scheduler,
+            settings,
+        }
+    }
+
+    pub const fn storage(&self) -> &Storage {
+        &self.storage
+    }
+
+    pub fn storage_mut(&mut self) -> &mut Storage {
+        &mut self.storage
+    }
+
+    pub const fn settings(&self) -> StudySettings {
+        self.settings
+    }
+
+    /// Start of the learner's day in UTC. Day boundaries follow the
+    /// caller's clock; the shell passes local midnight.
+    fn new_budget(&self, day_start: DateTime<Utc>) -> Result<u32> {
+        let seen = self.storage.new_seen_since(day_start)?;
+        Ok(self.settings.new_per_day.saturating_sub(seen))
+    }
+
+    /// Today's queue: due reviews, weakest memory first, then today's new
+    /// material; topics interleaved so the same deck rarely repeats twice
+    /// in a row.
+    pub fn today_queue(
+        &self,
+        now: DateTime<Utc>,
+        day_start: DateTime<Utc>,
+    ) -> Result<Vec<QueueItem>> {
+        let mut due: Vec<QueueItem> = self
+            .storage
+            .due_exercises(now, None, self.settings.max_reviews)?
+            .into_iter()
+            .map(|d| QueueItem {
+                retrievability: Some(self.scheduler.retrievability(&d.state, now)),
+                exercise: d.exercise,
+            })
+            .collect();
+        due.sort_by(|a, b| {
+            a.retrievability
+                .partial_cmp(&b.retrievability)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
+        let fresh = self
+            .storage
+            .new_exercises(None, self.new_budget(day_start)?)?
+            .into_iter()
+            .map(|e| QueueItem {
+                exercise: e,
+                retrievability: None,
+            });
+        due.extend(fresh);
+        Ok(interleave(due))
+    }
+
+    /// Record an answer and schedule the next review.
+    pub fn answer(
+        &mut self,
+        id: ExerciseId,
+        answer: &Answer,
+        duration_ms: u32,
+        now: DateTime<Utc>,
+    ) -> Result<AnswerResult> {
+        let stored = self.storage.get_exercise(id)?;
+        let (outcome, rating, confidence) = match answer {
+            Answer::Response {
+                response,
+                confidence,
+            } => {
+                let o = grade(&stored.exercise.content, response)?;
+                (Some(o), rating_for(o.verdict, *confidence), *confidence)
+            }
+            Answer::SelfRated { rating } => (None, *rating, None),
+        };
+        let previous = self.storage.memory_state(id)?;
+        let next = self.scheduler.review(previous.as_ref(), rating, now);
+        let next_due = next.due;
+        self.storage.record_review(
+            id,
+            &next,
+            &ReviewRecord {
+                reviewed_at: now,
+                rating,
+                confidence,
+                duration_ms,
+            },
+        )?;
+        Ok(AnswerResult {
+            outcome,
+            rating,
+            next_due,
+        })
+    }
+
+    /// When each rating button would schedule the exercise next.
+    pub fn preview(&self, id: ExerciseId, now: DateTime<Utc>) -> Result<[(Rating, Duration); 4]> {
+        let state: Option<MemoryState> = self.storage.memory_state(id)?;
+        Ok(self.scheduler.preview(state.as_ref(), now))
+    }
+
+    /// Numbers and lists for the Today screen.
+    pub fn today_summary(
+        &self,
+        now: DateTime<Utc>,
+        day_start: DateTime<Utc>,
+    ) -> Result<TodaySummary> {
+        summary::build(self, now, day_start)
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod test_util {
+    use super::*;
+    use chrono::TimeZone;
+    use engram_core::{Content, DeckId, Exercise};
+
+    pub fn t0() -> DateTime<Utc> {
+        Utc.with_ymd_and_hms(2026, 12, 18, 9, 0, 0).unwrap()
+    }
+
+    pub fn day_start() -> DateTime<Utc> {
+        Utc.with_ymd_and_hms(2026, 12, 18, 0, 0, 0).unwrap()
+    }
+
+    pub fn tf(n: usize, answer: bool) -> Exercise {
+        Exercise {
+            content: Content::TrueFalse {
+                statement: format!("утверждение {n}"),
+                answer,
+            },
+            explanation: None,
+            hint: None,
+        }
+    }
+
+    pub fn card(n: usize) -> Exercise {
+        Exercise {
+            content: Content::Flashcard {
+                front: format!("вопрос {n}"),
+                back: "ответ".into(),
+                reversible: false,
+            },
+            explanation: None,
+            hint: None,
+        }
+    }
+
+    /// App with two decks in one space.
+    pub fn app() -> (Engram, DeckId, DeckId) {
+        let storage = Storage::open_in_memory().unwrap();
+        let space = storage.create_space("Мед").unwrap().id;
+        let a = storage.create_deck(space, None, "Анатомия").unwrap().id;
+        let b = storage.create_deck(space, None, "Биохимия").unwrap().id;
+        (Engram::new(storage), a, b)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::test_util::*;
+    use super::*;
+    use engram_core::Verdict;
+
+    #[test]
+    fn answering_grades_rates_and_schedules() {
+        let (mut app, a, _) = app();
+        let id = app
+            .storage_mut()
+            .add_exercise(a, &tf(1, true), &[])
+            .unwrap();
+        let r = app
+            .answer(
+                id,
+                &Answer::Response {
+                    response: Response::TrueFalse { answer: true },
+                    confidence: Some(Confidence::Sure),
+                },
+                3000,
+                t0(),
+            )
+            .unwrap();
+        assert_eq!(r.outcome.unwrap().verdict, Verdict::Correct);
+        assert_eq!(r.rating, Rating::Easy);
+        assert!(r.next_due > t0());
+        let history = app.storage().review_history(id).unwrap();
+        assert_eq!(history.len(), 1);
+        assert_eq!(history[0].confidence, Some(Confidence::Sure));
+        assert_eq!(history[0].duration_ms, 3000);
+    }
+
+    #[test]
+    fn wrong_answers_come_back_sooner() {
+        let (mut app, a, _) = app();
+        let right = app
+            .storage_mut()
+            .add_exercise(a, &tf(1, true), &[])
+            .unwrap();
+        let wrong = app
+            .storage_mut()
+            .add_exercise(a, &tf(2, true), &[])
+            .unwrap();
+        let answer = |v| Answer::Response {
+            response: Response::TrueFalse { answer: v },
+            confidence: None,
+        };
+        let r1 = app.answer(right, &answer(true), 1000, t0()).unwrap();
+        let r2 = app.answer(wrong, &answer(false), 1000, t0()).unwrap();
+        assert_eq!(r2.rating, Rating::Again);
+        assert!(r2.next_due < r1.next_due);
+    }
+
+    #[test]
+    fn self_rated_kinds_take_the_learners_rating() {
+        let (mut app, a, _) = app();
+        let id = app.storage_mut().add_exercise(a, &card(1), &[]).unwrap();
+        let r = app
+            .answer(
+                id,
+                &Answer::SelfRated {
+                    rating: Rating::Hard,
+                },
+                2000,
+                t0(),
+            )
+            .unwrap();
+        assert_eq!(r.outcome, None);
+        assert_eq!(r.rating, Rating::Hard);
+        let err = app
+            .answer(
+                id,
+                &Answer::Response {
+                    response: Response::TypeIn { answer: "x".into() },
+                    confidence: None,
+                },
+                0,
+                t0(),
+            )
+            .unwrap_err();
+        assert!(matches!(err, ServiceError::Grade(GradeError::SelfRated)));
+    }
+
+    #[test]
+    fn missing_exercise_is_a_storage_error() {
+        let (mut app, _, _) = app();
+        let err = app
+            .answer(
+                ExerciseId(9),
+                &Answer::SelfRated {
+                    rating: Rating::Good,
+                },
+                0,
+                t0(),
+            )
+            .unwrap_err();
+        assert!(matches!(
+            err,
+            ServiceError::Storage(StorageError::NotFound("exercise"))
+        ));
+        assert!(
+            app.preview(ExerciseId(9), t0()).unwrap()[0].1 > Duration::zero(),
+            "preview of unseen state works"
+        );
+    }
+
+    #[test]
+    fn preview_orders_ratings() {
+        let (mut app, a, _) = app();
+        let id = app.storage_mut().add_exercise(a, &card(1), &[]).unwrap();
+        let p = app.preview(id, t0()).unwrap();
+        assert_eq!(
+            p.map(|x| x.0),
+            [Rating::Again, Rating::Hard, Rating::Good, Rating::Easy]
+        );
+        assert!(p[0].1 <= p[3].1);
+    }
+
+    #[test]
+    fn debug_hides_storage() {
+        let (app, _, _) = app();
+        assert!(format!("{app:?}").starts_with("Engram { settings"));
+    }
+}
