@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <title>engram — направление A: Следы</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Literata:opsz,wght@7..72,400;7..72,500;7..72,600&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --paper: #f3f5f4;
+        --sheet: #fafbfa;
+        --graphite: #23272b;
+        --ink: #2b45d4;
+        --ink-faded: #aeb9ee;
+        --pencil: #7c848c;
+        --rule: #dde2e0;
+        --error: #b83a4b;
+        --ui: "Onest", system-ui, sans-serif;
+        --matter: "Literata", Georgia, serif;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+      body {
+        background: #c9cfcc;
+        font-family: var(--ui);
+        color: var(--graphite);
+        padding: 48px 0;
+      }
+      .caption {
+        width: 1200px;
+        margin: 0 auto 12px;
+        font-size: 14px;
+        color: #4a5157;
+      }
+      .window {
+        width: 1200px;
+        height: 760px;
+        margin: 0 auto 56px;
+        background: var(--paper);
+        border-radius: 12px;
+        overflow: hidden;
+        display: grid;
+        grid-template-columns: 264px 1fr;
+        box-shadow: 0 30px 60px -30px rgba(20, 30, 40, 0.45);
+      }
+
+      /* Sidebar: the topic tree. Each topic's ink fades with predicted recall. */
+      .side {
+        padding: 28px 20px;
+        border-right: 1px solid var(--rule);
+        display: flex;
+        flex-direction: column;
+        gap: 28px;
+      }
+      .brand {
+        font-weight: 700;
+        font-size: 19px;
+        letter-spacing: -0.01em;
+        padding-left: 8px;
+      }
+      .space-name {
+        font-size: 13px;
+        color: var(--pencil);
+        padding: 0 8px 8px;
+      }
+      .topics {
+        list-style: none;
+        padding: 0;
+        display: grid;
+        gap: 2px;
+      }
+      .topics li {
+        padding: 7px 8px;
+        border-radius: 6px;
+        font-size: 15px;
+        font-weight: 500;
+        display: flex;
+        justify-content: space-between;
+      }
+      .topics li.sub {
+        padding-left: 24px;
+        font-weight: 400;
+      }
+      .topics li[aria-current] {
+        background: #e6eaf9;
+      }
+      .topics .due {
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--pencil);
+        font-variant-numeric: tabular-nums;
+      }
+      /* --r: retention 0..1 → mixes ink with the faded ink */
+      .topics li span:first-child {
+        color: color-mix(in oklab, var(--ink) calc(var(--r) * 100%), var(--ink-faded));
+      }
+      .side-foot {
+        margin-top: auto;
+        font-size: 13px;
+        color: var(--pencil);
+        padding-left: 8px;
+        line-height: 1.5;
+      }
+
+      /* Today */
+      .main {
+        padding: 56px 72px;
+        overflow: hidden;
+      }
+      .greet {
+        font-size: 15px;
+        color: var(--pencil);
+      }
+      h1 {
+        font-size: 40px;
+        line-height: 1.15;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+        margin-top: 10px;
+        max-width: 24ch;
+      }
+      .start {
+        margin-top: 28px;
+        display: inline-flex;
+        align-items: center;
+        gap: 14px;
+        background: var(--ink);
+        color: #fff;
+        border: 0;
+        border-radius: 10px;
+        padding: 16px 24px;
+        font: 600 16px var(--ui);
+      }
+      .start kbd {
+        font: 500 12px var(--ui);
+        background: rgba(255, 255, 255, 0.18);
+        border-radius: 4px;
+        padding: 2px 6px;
+      }
+      .start-note {
+        margin-top: 12px;
+        font-size: 14px;
+        color: var(--pencil);
+      }
+
+      .fading {
+        margin-top: 56px;
+      }
+      .fading h2 {
+        font-size: 17px;
+        font-weight: 600;
+      }
+      .fading p.lead {
+        font-size: 14px;
+        color: var(--pencil);
+        margin-top: 4px;
+      }
+      .rows {
+        margin-top: 20px;
+        display: grid;
+        gap: 0;
+      }
+      .row {
+        display: grid;
+        grid-template-columns: 1fr 220px 110px;
+        align-items: center;
+        gap: 24px;
+        padding: 14px 0;
+        border-top: 1px solid var(--rule);
+      }
+      .row .q {
+        font-family: var(--matter);
+        font-size: 16px;
+      }
+      .row .where {
+        font-size: 13px;
+        color: var(--pencil);
+        margin-top: 2px;
+        font-family: var(--ui);
+      }
+      /* The trace: a stroke that thins and breaks as memory decays */
+      .trace {
+        height: 4px;
+        border-radius: 2px;
+        background:
+          linear-gradient(90deg, var(--ink) 0 calc(var(--r) * 100%), transparent 0),
+          repeating-linear-gradient(90deg, var(--ink-faded) 0 6px, transparent 6px 10px);
+      }
+      .row .when {
+        font-size: 13px;
+        color: var(--pencil);
+        text-align: right;
+      }
+
+      /* Review */
+      .review {
+        grid-template-columns: 1fr;
+      }
+      .review .bar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 20px 32px;
+        font-size: 14px;
+        color: var(--pencil);
+      }
+      .progress {
+        width: 360px;
+        height: 3px;
+        background: var(--rule);
+        border-radius: 2px;
+        position: relative;
+      }
+      .progress::after {
+        content: "";
+        position: absolute;
+        inset: 0 auto 0 0;
+        width: 38%;
+        background: var(--ink);
+        border-radius: 2px;
+      }
+      .stage {
+        max-width: 680px;
+        margin: 64px auto 0;
+      }
+      .crumb {
+        font-size: 14px;
+        color: var(--pencil);
+      }
+      .task {
+        font-size: 15px;
+        font-weight: 500;
+        margin-top: 18px;
+      }
+      .question {
+        font-family: var(--matter);
+        font-size: 30px;
+        line-height: 1.45;
+        margin-top: 8px;
+        font-weight: 400;
+      }
+      .gap {
+        display: inline-block;
+        min-width: 4.5em;
+        border-bottom: 2px solid var(--ink);
+        color: var(--ink);
+        font-weight: 600;
+        padding: 0 4px;
+      }
+      .answer {
+        margin-top: 40px;
+        display: grid;
+        gap: 10px;
+      }
+      .answer label {
+        font-size: 14px;
+        color: var(--pencil);
+      }
+      .field {
+        border: 1.5px solid var(--ink);
+        border-radius: 10px;
+        background: var(--sheet);
+        padding: 16px 18px;
+        font: 400 20px var(--matter);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .field small {
+        font: 400 13px var(--ui);
+        color: var(--pencil);
+      }
+      .confidence {
+        margin-top: 28px;
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        font-size: 14px;
+        color: var(--pencil);
+      }
+      .chip {
+        border: 1px solid var(--rule);
+        background: var(--sheet);
+        border-radius: 999px;
+        padding: 8px 14px;
+        font: 500 14px var(--ui);
+        color: var(--graphite);
+      }
+      .chip[aria-pressed="true"] {
+        border-color: var(--ink);
+        color: var(--ink);
+        background: #e6eaf9;
+      }
+      .feedback {
+        margin-top: 36px;
+        padding-top: 24px;
+        border-top: 1px solid var(--rule);
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 20px;
+        align-items: end;
+      }
+      .feedback .verdict {
+        font-size: 17px;
+        font-weight: 600;
+        color: var(--ink);
+      }
+      .feedback p {
+        font-family: var(--matter);
+        font-size: 16px;
+        line-height: 1.6;
+        margin-top: 6px;
+        max-width: 56ch;
+      }
+      .next {
+        background: var(--graphite);
+        color: #fff;
+        border: 0;
+        border-radius: 10px;
+        padding: 14px 22px;
+        font: 600 15px var(--ui);
+      }
+    </style>
+  </head>
+  <body>
+    <p class="caption">
+      Экран «Сегодня». Названия тем бледнеют по мере забывания; полоса-след рвётся там, где память
+      слабеет.
+    </p>
+    <div class="window">
+      <aside class="side">
+        <div class="brand">engram</div>
+        <div>
+          <div class="space-name">Медуниверситет, 2 курс</div>
+          <ul class="topics">
+            <li style="--r: 0.92"><span>Анатомия</span><span class="due">4</span></li>
+            <li class="sub" style="--r: 0.95">
+              <span>Кости черепа</span><span class="due">1</span>
+            </li>
+            <li class="sub" aria-current="true" style="--r: 0.55">
+              <span>Мышцы шеи</span><span class="due">12</span>
+            </li>
+            <li style="--r: 0.3"><span>Биохимия</span><span class="due">19</span></li>
+            <li class="sub" style="--r: 0.18">
+              <span>Цикл Кребса</span><span class="due">15</span>
+            </li>
+            <li style="--r: 0.75"><span>Латынь</span><span class="due">6</span></li>
+          </ul>
+        </div>
+        <div>
+          <div class="space-name">Английский B2</div>
+          <ul class="topics">
+            <li style="--r: 0.85"><span>Фразовые глаголы</span><span class="due">8</span></li>
+            <li style="--r: 0.4"><span>Условные предложения</span><span class="due">5</span></li>
+          </ul>
+        </div>
+        <p class="side-foot">Чем бледнее тема, тем больше в ней забылось.</p>
+      </aside>
+
+      <main class="main">
+        <p class="greet">Четверг, 18 декабря</p>
+        <h1>На сегодня 42 упражнения, около 18 минут</h1>
+        <button class="start">Начать повторение <kbd>Enter</kbd></button>
+        <p class="start-note">Сначала то, что вот-вот забудется. Темы перемешаны.</p>
+
+        <section class="fading">
+          <h2>Бледнеет быстрее всего</h2>
+          <p class="lead">Эти упражнения вы вспомните с вероятностью меньше 70%.</p>
+          <div class="rows">
+            <div class="row" style="--r: 0.22">
+              <div>
+                <div class="q">Какой фермент превращает изоцитрат в α-кетоглутарат?</div>
+                <div class="where">Биохимия › Цикл Кребса</div>
+              </div>
+              <div class="trace"></div>
+              <div class="when">просрочено на день</div>
+            </div>
+            <div class="row" style="--r: 0.35">
+              <div>
+                <div class="q">If I ___ (know) about the meeting, I would have come.</div>
+                <div class="where">Английский › Условные предложения</div>
+              </div>
+              <div class="trace"></div>
+              <div class="when">на сегодня</div>
+            </div>
+            <div class="row" style="--r: 0.48">
+              <div>
+                <div class="q">Musculus sternocleidomastoideus: точки прикрепления</div>
+                <div class="where">Анатомия › Мышцы шеи</div>
+              </div>
+              <div class="trace"></div>
+              <div class="when">на сегодня</div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <p class="caption">
+      Экран «Тренировка». Учебный материал набран антиквой, интерфейс — гротеском. Перед проверкой —
+      оценка уверенности.
+    </p>
+    <div class="window review">
+      <div>
+        <div class="bar">
+          <span>Завершить</span>
+          <div class="progress"></div>
+          <span>16 из 42</span>
+        </div>
+        <div class="stage">
+          <p class="crumb">Биохимия › Цикл Кребса</p>
+          <p class="task">Вставьте пропуск</p>
+          <p class="question">
+            Изоцитратдегидрогеназа окисляет изоцитрат до <span class="gap">&nbsp;</span>,
+            восстанавливая NAD⁺ до NADH и выделяя CO₂.
+          </p>
+          <div class="answer">
+            <label for="a">Ваш ответ</label>
+            <div class="field" id="a">альфа-кетоглутарата<small>Enter — проверить</small></div>
+          </div>
+          <div class="confidence">
+            Насколько уверены?
+            <button class="chip">Угадываю</button>
+            <button class="chip" aria-pressed="true">Скорее знаю</button>
+            <button class="chip">Точно знаю</button>
+          </div>
+          <div class="feedback">
+            <div>
+              <div class="verdict">Верно</div>
+              <p>
+                α-Кетоглутарат — пятиуглеродная кислота; это первое окислительное
+                декарбоксилирование в цикле. Следующий раз — через 4 дня.
+              </p>
+            </div>
+            <button class="next">Дальше</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>
