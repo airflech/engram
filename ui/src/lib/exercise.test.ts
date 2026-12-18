@@ -15,6 +15,6 @@ describe("previewText", () => {
   it("labels every kind in Russian", () => {
     expect(KINDS).toHaveLength(10);
     expect(kindLabel("matching")).toBe("Пары");
-    expect(KINDS.filter((k) => !k.available).map((k) => k.kind)).toEqual(["image_occlusion"]);
+    expect(KINDS.filter((k) => !k.available)).toEqual([]);
   });
 });

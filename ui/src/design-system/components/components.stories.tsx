@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
+import cell from "../../fixtures/cell.png";
 import {
   Button,
   Checkbox,
@@ -7,6 +8,7 @@ import {
   Dialog,
   Matter,
   Menu,
+  Occlusion,
   Progress,
   TextArea,
   TextField,
@@ -183,4 +185,20 @@ export const ConfirmDialog: Story = {
       </>
     );
   },
+};
+
+const cellRegions = [
+  { x: 0.344, y: 0.39, width: 0.077, height: 0.113, label: "ядрышко" },
+  { x: 0.675, y: 0.298, width: 0.15, height: 0.077, label: "митохондрия" },
+  { x: 0.178, y: 0.658, width: 0.082, height: 0.127, label: "лизосома" },
+];
+
+export const Diagram: Story = {
+  name: "Схема: вопрос и ответ",
+  render: () => (
+    <div style={{ display: "grid", gap: 24 }}>
+      <Occlusion src={cell} alt="Клетка" regions={cellRegions} />
+      <Occlusion src={cell} alt="Клетка" regions={cellRegions} reveal />
+    </div>
+  ),
 };

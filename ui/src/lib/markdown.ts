@@ -1,13 +1,17 @@
 import katex from "katex";
 import MarkdownIt, { type StateBlock, type StateInline } from "markdown-it";
+import { isMediaName } from "./media";
+import type { MediaUrl } from "./mediaUrl";
 
 /**
  * Markdown for study material, with formulas: `$x^2$` inline and `$$…$$`
  * as a block.
  *
  * Material may come from imported packs written by an AI, so nothing in it
- * may run or navigate: raw HTML is escaped, links and images are not
- * rendered (they would take the app window away), and KaTeX runs untrusted.
+ * may run or navigate: raw HTML is escaped, links are not rendered (they
+ * would take the app window away), and KaTeX runs untrusted. Pictures are
+ * shown only from the app's own store, written `![подпись](media:<name>)`;
+ * any other address shows as its caption, so nothing is fetched from the web.
  */
 const md = new MarkdownIt("default", {
   html: false,
@@ -16,7 +20,25 @@ const md = new MarkdownIt("default", {
   breaks: true,
   quotes: "«»„“",
 });
-md.disable(["link", "image", "autolink", "html_inline", "html_block", "reference"], true);
+md.disable(["link", "autolink", "html_inline", "html_block", "reference"], true);
+
+interface Env {
+  media?: MediaUrl | undefined;
+}
+const mediaOf = (env: unknown): MediaUrl | undefined => (env as Env | undefined)?.media;
+
+const esc = md.utils.escapeHtml;
+md.renderer.rules.image = (tokens, i, options, env, self) => {
+  const token = tokens[i];
+  if (!token) return "";
+  const alt = self.renderInlineAsText(token.children ?? [], options, env);
+  const src = String(token.attrGet("src") ?? "");
+  const name = src.startsWith("media:") ? src.slice("media:".length) : "";
+  const url = isMediaName(name) ? mediaOf(env)?.(name) : undefined;
+  if (!url)
+    return `<span class="picture-missing">${esc(alt ? `Картинка: ${alt}` : "Картинка")}</span>`;
+  return `<img class="picture" src="${esc(url)}" alt="${esc(alt)}" loading="lazy" decoding="async">`;
+};
 
 function tex(source: string, displayMode: boolean): string {
   return katex.renderToString(source, {
@@ -103,11 +125,11 @@ md.renderer.rules.math_block = (tokens, i) =>
   `<div class="math">${tex(tokens[i]?.content ?? "", true)}</div>\n`;
 
 /** Render material to HTML that is safe to insert. */
-export function renderMarkdown(source: string): string {
-  return md.render(source);
+export function renderMarkdown(source: string, media?: MediaUrl): string {
+  return md.render(source, { media } satisfies Env);
 }
 
 /** Render one line (a prompt, an option) without wrapping paragraphs. */
-export function renderMarkdownInline(source: string): string {
-  return md.renderInline(source);
+export function renderMarkdownInline(source: string, media?: MediaUrl): string {
+  return md.renderInline(source, { media } satisfies Env);
 }

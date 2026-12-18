@@ -5,6 +5,7 @@ mod commands;
 
 use engram_service::Engram;
 use engram_storage::Storage;
+use std::borrow::Cow;
 use std::sync::Mutex;
 use tauri::Manager;
 
@@ -32,6 +33,22 @@ pub fn run() {
             });
             Ok(())
         })
+        // Pictures from the library, at media://localhost/<name>
+        // (http://media.localhost/<name> on Windows).
+        .register_uri_scheme_protocol("media", |ctx, request| {
+            let (status, mime, body) = match ctx.app_handle().state::<AppState>().app.lock() {
+                Ok(app) => commands::ops::media_response(&app, request.uri().path()),
+                Err(_) => (500, "text/plain", Vec::new()),
+            };
+            tauri::http::Response::builder()
+                .status(status)
+                .header("Content-Type", mime)
+                .header("X-Content-Type-Options", "nosniff")
+                // A name is the hash of its bytes, so it never changes.
+                .header("Cache-Control", "public, max-age=31536000, immutable")
+                .body(Cow::Owned(body))
+                .unwrap_or_else(|_| tauri::http::Response::new(Cow::Borrowed(&[][..])))
+        })
         .invoke_handler(tauri::generate_handler![
             commands::app_info,
             commands::today_summary,
@@ -53,6 +70,7 @@ pub fn run() {
             commands::delete_exercise,
             commands::set_tags,
             commands::list_tags,
+            commands::add_media,
         ])
         .run(tauri::generate_context!())
         .expect("error while running engram");

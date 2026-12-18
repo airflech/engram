@@ -104,7 +104,7 @@ describe("App", () => {
   it("shows today's work when topics exist", async () => {
     const { container } = renderApp();
     expect(
-      await screen.findByRole("heading", { name: "На сегодня 6 упражнений, около 3 минут" }),
+      await screen.findByRole("heading", { name: "На сегодня 7 упражнений, около 3 минут" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Начать повторение/ })).toBeDisabled();
     await expectAccessible(container);

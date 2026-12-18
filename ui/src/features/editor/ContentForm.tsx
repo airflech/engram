@@ -1,8 +1,9 @@
 import { useLayoutEffect, useRef } from "react";
 import { Checkbox, Choice, TextArea, TextField } from "../../design-system/components";
-import type { Content } from "../../lib/bindings";
+import type { Content, MediaInfo } from "../../lib/bindings";
 import { nextGroup } from "../../lib/cloze";
 import { useShortcut } from "../../lib/useShortcut";
+import { OcclusionEditor } from "./OcclusionEditor";
 import { Rows } from "./Rows";
 import s from "./Editor.module.css";
 
@@ -11,12 +12,15 @@ export interface ContentFormProps {
   onChange: (content: Content) => void;
   /** Problems by field path, from the core. */
   errors: Record<string, string>;
+  /** Store a picture file; null when it could not be stored. */
+  upload: (file: File) => Promise<MediaInfo | null>;
 }
 
-const MD_HINT = "Можно Markdown и формулы: $a^2 + b^2 = c^2$";
+const MD_HINT =
+  "Можно Markdown, формулы $a^2 + b^2 = c^2$ и картинки: вставьте или перетащите файл";
 
 /** Fields of one exercise kind. */
-export function ContentForm({ content, onChange, errors }: ContentFormProps) {
+export function ContentForm({ content, onChange, errors, upload }: ContentFormProps) {
   const e = (path: string) => errors[path];
   switch (content.kind) {
     case "flashcard":
@@ -253,7 +257,9 @@ export function ContentForm({ content, onChange, errors }: ContentFormProps) {
         </>
       );
     case "image_occlusion":
-      return <p className={s.help}>Схемы с подписями появятся вместе с поддержкой изображений.</p>;
+      return (
+        <OcclusionEditor content={content} onChange={onChange} errors={errors} upload={upload} />
+      );
   }
 }
 

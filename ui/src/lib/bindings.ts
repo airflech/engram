@@ -126,6 +126,14 @@ path: string,
  */
 message: string, };
 
+export type MediaInfo = { 
+/**
+ * Name to refer to it by: `<sha256>.<ext>`.
+ */
+name: string, type: MediaType, size: number, };
+
+export type MediaType = "png" | "jpeg" | "webp" | "gif";
+
 export type Outcome = { verdict: Verdict, 
 /**
  * Parts answered right, e.g. gaps or pairs.

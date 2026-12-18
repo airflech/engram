@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { sampleLibrary } from "../fixtures/library";
 import { ApiError } from "./api";
 import type { SpaceSummary } from "./bindings";
+import { GIF, PNG } from "../test/pictures";
 import { createMemoryBackend } from "./memoryBackend";
 
 const kind = (p: Promise<unknown>) =>
@@ -23,7 +24,7 @@ describe("memory backend", () => {
       ["Биохимия", 0],
       ["Цикл Кребса", 1],
     ]);
-    expect(s.dueCount).toBe(6);
+    expect(s.dueCount).toBe(7);
     expect(s.minutes).toBe(3);
     expect(med.decks.find((d) => d.name === "Цикл Кребса")?.exercises).toBe(4);
   });
@@ -56,7 +57,7 @@ describe("memory backend", () => {
     await b.deleteSpace(2);
     const s = await b.todaySummary();
     expect(s.spaces).toHaveLength(1);
-    expect(s.dueCount).toBe(1);
+    expect(s.dueCount).toBe(2);
     expect(await kind(b.deleteSpace(2))).toBe("not_found");
   });
 
@@ -89,7 +90,7 @@ describe("memory backend", () => {
     const b = createMemoryBackend(sampleLibrary);
     const [first] = await b.todayQueue();
     await b.answer(first?.exercise.id ?? 0, { type: "self_rated", rating: "good" }, 1000);
-    expect(await b.todayQueue()).toHaveLength(5);
+    expect(await b.todayQueue()).toHaveLength(6);
     expect(await b.previewIntervals(1)).toHaveLength(4);
   });
 
@@ -103,5 +104,25 @@ describe("memory backend", () => {
     const e = await b.getExercise(100);
     e.tags.push("hack");
     expect((await b.getExercise(100)).tags).not.toContain("hack");
+  });
+
+  it("stores pictures once under their hash and serves them as data URLs", async () => {
+    const b = createMemoryBackend();
+    const png = await b.addMedia(PNG);
+    expect(png).toEqual({
+      name: expect.stringMatching(/^[0-9a-f]{64}\.png$/),
+      type: "png",
+      size: 11,
+    });
+    expect(await b.addMedia(PNG)).toEqual(png);
+    expect(b.mediaUrl(png.name)).toMatch(/^data:image\/png;base64,/);
+    expect((await b.addMedia(GIF)).name).toMatch(/\.gif$/);
+    expect(b.mediaUrl("missing.png")).toBe("");
+    expect(await kind(b.addMedia(new TextEncoder().encode("<svg/>")))).toBe("invalid");
+    expect(await kind(b.addMedia(new Uint8Array(10 * 1024 * 1024 + 1)))).toBe("invalid");
+  });
+
+  it("serves seeded pictures", () => {
+    expect(createMemoryBackend({ media: { "a.png": "/a.png" } }).mediaUrl("a.png")).toBe("/a.png");
   });
 });

@@ -83,8 +83,8 @@ export const KINDS: readonly KindInfo[] = [
   {
     kind: "image_occlusion",
     label: "Схема",
-    description: "Скрыть подписи на рисунке. Появится вместе с изображениями",
-    available: false,
+    description: "Назвать скрытые части рисунка или схемы",
+    available: true,
   },
 ];
 

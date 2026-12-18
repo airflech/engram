@@ -12,3 +12,5 @@ export { TextArea, type TextAreaProps } from "./TextArea";
 export { TextField, type TextFieldProps } from "./TextField";
 export { TopicItem, type TopicItemProps } from "./TopicItem";
 export { Trace } from "./Trace";
+export { Occlusion, type OcclusionProps } from "./Occlusion";
+export { regionStyle } from "./regionStyle";

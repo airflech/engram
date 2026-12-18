@@ -6,6 +6,8 @@ import type { Backend } from "../../lib/backend";
 import { createMemoryBackend } from "../../lib/memoryBackend";
 import { renderApp } from "../../test/app";
 import { expectAccessible } from "../../test/axe";
+import { pngFile } from "../../test/pictures";
+import { fireEvent } from "@testing-library/react";
 
 const NEW = { name: "new-exercise", deckId: 21 } as const;
 const preview = () => screen.getByRole("complementary", { name: "Предпросмотр" });
@@ -99,7 +101,8 @@ describe("ExerciseEditor", () => {
       expect(screen.getAllByLabelText(field)[0]).toBeInTheDocument();
       expect(screen.getAllByDisplayValue("Столица Франции?")).toHaveLength(1);
     }
-    expect(screen.queryByRole("radio", { name: /^Схема/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("radio", { name: /^Схема/ }));
+    expect(screen.getByText("Выбрать картинку")).toBeInTheDocument();
   });
 
   it("edits list rows: options, answers, order, pairs and groups", async () => {
@@ -195,7 +198,7 @@ describe("ExerciseEditor", () => {
       { path: "prompt", message: "не должно быть пустым" },
       { path: "options[1].text", message: "не должно быть пустым" },
       { path: "options", message: "отметьте хотя бы один верный вариант (correct: true)" },
-      { path: "regions", message: "странное поле" },
+      { path: "weights", message: "странное поле" },
     ];
     const backend: Backend = {
       ...createMemoryBackend(sampleLibrary),
@@ -216,7 +219,7 @@ describe("ExerciseEditor", () => {
       screen.getByText("отметьте хотя бы один верный вариант (correct: true)"),
     ).toBeInTheDocument();
     expect(screen.getAllByRole("alert").at(-1)).toHaveTextContent(
-      "Не сохранено: исправьте отмеченные поля. regions: странное поле",
+      "Не сохранено: исправьте отмеченные поля. weights: странное поле",
     );
     expect(screen.queryByLabelText("Вариант 3")).not.toBeInTheDocument();
 
@@ -309,5 +312,125 @@ describe("ExerciseEditor", () => {
     expect(
       await screen.findByRole("heading", { level: 1, name: "Цикл Кребса" }),
     ).toBeInTheDocument();
+  });
+
+  it("builds a picture exercise: upload, mark parts, name them", async () => {
+    const { user, backend, container } = renderApp({ route: NEW });
+    await user.click(await screen.findByRole("radio", { name: /^Схема/ }));
+    await user.click(screen.getByRole("button", { name: /^Сохранить(?! и)/ }));
+    expect(await screen.findByText("Выберите картинку")).toBeInTheDocument();
+
+    await user.upload(screen.getByLabelText("Выбрать картинку"), pngFile());
+    const picture = await screen.findByRole("img", { name: "Схема упражнения" });
+    expect(picture.getAttribute("src")).toMatch(/^data:image\/png/);
+    expect(screen.queryByText("Выберите картинку")).not.toBeInTheDocument();
+
+    // Draw a region: the stage is 400×200 on screen.
+    const stage = container.querySelector<HTMLElement>("[data-stage]");
+    if (!stage) throw new Error("no stage");
+    stage.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 200 }) as DOMRect;
+    fireEvent.pointerDown(stage, { button: 0, clientX: 40, clientY: 20, pointerId: 1 });
+    fireEvent.pointerMove(stage, { clientX: 120, clientY: 60, pointerId: 1 });
+    fireEvent.pointerUp(stage, { clientX: 120, clientY: 60, pointerId: 1 });
+    expect(screen.getByLabelText("Подпись 1")).toHaveFocus();
+    await user.keyboard("ядро");
+    // A click without a drag adds nothing.
+    fireEvent.pointerDown(stage, { button: 0, clientX: 300, clientY: 100, pointerId: 1 });
+    fireEvent.pointerUp(stage, { clientX: 301, clientY: 100, pointerId: 1 });
+    expect(screen.queryByLabelText("Подпись 2")).not.toBeInTheDocument();
+
+    const region = screen.getByRole("button", { name: "Область 1: ядро" });
+    region.focus();
+    expect(region).toHaveAttribute("aria-pressed", "true");
+    await user.keyboard("{ArrowRight}{Shift>}{ArrowDown}{/Shift}");
+
+    await user.click(screen.getByRole("button", { name: "Добавить область" }));
+    await user.type(screen.getByLabelText("Подпись 2"), "мембрана");
+    screen.getByRole("button", { name: "Область 2: мембрана" }).focus();
+    await user.keyboard("{Delete}");
+    expect(screen.queryByLabelText("Подпись 2")).not.toBeInTheDocument();
+
+    const masks = within(preview()).getAllByRole("list", { name: /подписи/i });
+    expect(masks.map((m) => m.textContent)).toEqual(["1", "ядро"]);
+    await expectAccessible(container);
+
+    await user.click(screen.getByRole("button", { name: /^Сохранить(?! и)/ }));
+    await screen.findByRole("heading", { level: 1, name: "Цикл Кребса" });
+    const saved = (await backend.listExercises(21)).at(-1)?.exercise;
+    expect(saved).toEqual({
+      kind: "image_occlusion",
+      image: expect.stringMatching(/^[0-9a-f]{64}\.png$/),
+      regions: [{ x: 0.11, y: 0.1, width: 0.2, height: 0.21, label: "ядро" }],
+    });
+  });
+
+  it("takes a dropped picture and replaces it", async () => {
+    const { user } = renderApp({ route: NEW });
+    await user.click(await screen.findByRole("radio", { name: /^Схема/ }));
+    const zone = screen.getByText("Перетащите сюда рисунок или схему").parentElement as HTMLElement;
+    const files = [pngFile()];
+    fireEvent.dragOver(zone, { dataTransfer: { types: ["Files"], files } });
+    fireEvent.drop(zone, { dataTransfer: { types: ["Files"], files } });
+    const first = (await screen.findByRole("img", { name: "Схема упражнения" })).getAttribute(
+      "src",
+    );
+    await user.upload(
+      screen.getByLabelText("Заменить картинку"),
+      pngFile("b.png", new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 9])),
+    );
+    await waitFor(() =>
+      expect(screen.getByRole("img", { name: "Схема упражнения" }).getAttribute("src")).not.toBe(
+        first,
+      ),
+    );
+  });
+
+  it("says when a file is not a picture it can use", async () => {
+    const { user } = renderApp({ route: NEW });
+    await user.click(await screen.findByRole("radio", { name: /^Схема/ }));
+    await user.upload(
+      screen.getByLabelText("Выбрать картинку"),
+      pngFile("fake.png", new TextEncoder().encode("not a png")),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Эту картинку не добавить: подойдут PNG, JPEG, WebP или GIF до 10 МБ.",
+    );
+  });
+
+  it("says when a picture could not be stored", async () => {
+    const failing: Backend = {
+      ...createMemoryBackend(sampleLibrary),
+      addMedia: () => Promise.reject(new Error("disk")),
+    };
+    const { user } = renderApp({ backend: failing, route: NEW });
+    await user.click(await screen.findByRole("radio", { name: /^Схема/ }));
+    await user.upload(screen.getByLabelText("Выбрать картинку"), pngFile());
+    expect(
+      await screen.findByText("Не удалось добавить картинку. Попробуйте ещё раз."),
+    ).toBeInTheDocument();
+  });
+
+  it("puts a pasted picture into the field under the caret", async () => {
+    const { user } = renderApp({ route: NEW });
+    const front = await screen.findByLabelText("Вопрос");
+    await user.type(front, "Что это?");
+    fireEvent.paste(front, { clipboardData: { files: [pngFile("image.png")] } });
+    await waitFor(() =>
+      expect((front as HTMLTextAreaElement).value).toMatch(
+        /^Что это\? !\[\]\(media:[0-9a-f]{64}\.png\)$/,
+      ),
+    );
+    expect(preview().querySelector("img.picture")).not.toBeNull();
+
+    const back = screen.getByLabelText("Ответ");
+    fireEvent.dragOver(back, { dataTransfer: { types: ["Files"], files: [] } });
+    fireEvent.drop(back, { dataTransfer: { types: ["Files"], files: [pngFile("Сердце.png")] } });
+    await waitFor(() =>
+      expect((back as HTMLTextAreaElement).value).toMatch(/^!\[Сердце\]\(media:/),
+    );
+
+    // Not a Markdown field: the tag input keeps the browser's own behaviour.
+    const tags = screen.getByLabelText("Теги");
+    expect(fireEvent.paste(tags, { clipboardData: { files: [pngFile()] } })).toBe(true);
   });
 });
