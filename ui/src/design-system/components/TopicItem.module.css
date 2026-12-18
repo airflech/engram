@@ -1,5 +1,31 @@
 .item {
+  position: relative;
   list-style: none;
+}
+
+.actions {
+  position: absolute;
+  top: 50%;
+  right: 2px;
+  transform: translateY(-50%);
+  opacity: 0;
+}
+
+.item:hover .actions,
+.item:focus-within .actions,
+.actions:has([aria-expanded="true"]) {
+  opacity: 1;
+}
+
+.item:hover .due,
+.item:focus-within .due {
+  visibility: hidden;
+}
+
+@media (hover: none) {
+  .actions {
+    opacity: 1;
+  }
 }
 
 .button {

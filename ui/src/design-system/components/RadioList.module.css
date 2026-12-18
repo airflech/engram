@@ -1,0 +1,46 @@
+.group {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.legend {
+  padding: 0;
+  margin-bottom: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+.scroll {
+  display: grid;
+  gap: 2px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.option:hover {
+  background: var(--color-ink-wash);
+}
+
+.option:has(input:checked) {
+  background: var(--color-ink-wash);
+  font-weight: 500;
+}
+
+.option input {
+  accent-color: var(--color-ink);
+  margin: 0;
+}

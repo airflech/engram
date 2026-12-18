@@ -5,7 +5,8 @@ import s from "./TodayScreen.module.css";
 
 export interface TodayScreenProps {
   today: TodaySummary;
-  onStart: () => void;
+  /** Omitted until study sessions exist; the button is then disabled. */
+  onStart?: () => void;
 }
 
 export function TodayScreen({ today, onStart }: TodayScreenProps) {
@@ -20,7 +21,7 @@ export function TodayScreen({ today, onStart }: TodayScreenProps) {
         </p>
       ) : (
         <>
-          <Button className={s.start} shortcut="Enter" onClick={onStart}>
+          <Button className={s.start} shortcut="Enter" onClick={onStart} disabled={!onStart}>
             Начать повторение
           </Button>
           <p className={s.note}>Сначала то, что вот-вот забудется. Темы перемешаны.</p>

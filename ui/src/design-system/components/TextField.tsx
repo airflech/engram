@@ -4,9 +4,9 @@ import s from "./TextField.module.css";
 export interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "id"> {
   label: string;
   /** Short help shown at the right edge, e.g. "Enter — проверить". */
-  hint?: string;
+  hint?: string | undefined;
   /** Error under the field; also marks it invalid for assistive tech. */
-  error?: string;
+  error?: string | undefined;
   /** Set in the material typeface: for answers, not app settings. */
   matter?: boolean;
 }

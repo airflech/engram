@@ -1,18 +1,5 @@
 import type { Retention } from "../../design-system/retention";
-
-export interface TopicSummary {
-  id: number;
-  name: string;
-  due: number;
-  retention: Retention;
-  children?: TopicSummary[];
-}
-
-export interface SpaceSummary {
-  id: number;
-  name: string;
-  topics: TopicSummary[];
-}
+import type { TodaySummary as CoreSummary } from "../../lib/bindings";
 
 export interface FadingExercise {
   id: number;
@@ -24,12 +11,28 @@ export interface FadingExercise {
   overdueDays: number;
 }
 
+/** What the Today screen shows. */
 export interface TodaySummary {
   date: Date;
   dueCount: number;
   minutes: number;
-  spaces: SpaceSummary[];
   fading: FadingExercise[];
+}
+
+/** Today view of the core's summary. */
+export function toTodayView(summary: CoreSummary, date: Date): TodaySummary {
+  return {
+    date,
+    dueCount: summary.dueCount,
+    minutes: summary.minutes,
+    fading: summary.fading.map((f) => ({
+      id: f.exerciseId,
+      prompt: f.prompt,
+      path: f.path,
+      retention: f.retention,
+      overdueDays: f.overdueDays,
+    })),
+  };
 }
 
 const plural = (n: number, one: string, few: string, many: string) => {

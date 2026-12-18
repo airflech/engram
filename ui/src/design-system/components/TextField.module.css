@@ -52,3 +52,19 @@
   font-size: var(--text-sm);
   color: var(--color-error);
 }
+
+.area {
+  resize: none;
+  overflow: hidden;
+  padding: 13px 0;
+  line-height: 1.45;
+}
+
+.matter.area {
+  line-height: var(--leading-matter);
+}
+
+.help {
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+}

@@ -3,8 +3,8 @@ import { Kbd } from "./Kbd";
 import s from "./Button.module.css";
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  /** `ink` for the one main action on a screen, `graphite` for secondary steps, `quiet` for the rest. */
-  variant?: "ink" | "graphite" | "quiet";
+  /** `ink` for the one main action on a screen, `graphite` for secondary steps, `quiet` for the rest, `danger` to confirm a deletion. */
+  variant?: "ink" | "graphite" | "quiet" | "danger";
   /** Keyboard shortcut shown inside the button, e.g. "Enter". */
   shortcut?: string;
   children: ReactNode;

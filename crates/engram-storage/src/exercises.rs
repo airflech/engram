@@ -168,6 +168,15 @@ impl Storage {
         Ok(())
     }
 
+    /// Number of exercises in each deck that has any.
+    pub fn exercise_counts(&self) -> Result<std::collections::HashMap<DeckId, u32>> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT deck_id, count(*) FROM exercises GROUP BY deck_id")?;
+        let rows = stmt.query_map([], |r| Ok((DeckId(r.get(0)?), r.get(1)?)))?;
+        Ok(rows.collect::<std::result::Result<_, _>>()?)
+    }
+
     /// Every tag in use, alphabetically.
     pub fn list_tags(&self) -> Result<Vec<String>> {
         let mut stmt = self
@@ -224,6 +233,9 @@ mod tests {
         assert_eq!(got.exercise, card("Что такое АТФ?"));
         assert_eq!(got.tags, ["экзамен", "энергия"]);
         assert_eq!(got.deck_id, deck);
+        let counts = s.exercise_counts().unwrap();
+        assert_eq!(counts.get(&deck), Some(&2));
+        assert_eq!(counts.len(), 1, "decks without exercises are absent");
         let all: Vec<_> = s
             .list_exercises(deck)
             .unwrap()

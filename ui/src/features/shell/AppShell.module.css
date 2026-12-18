@@ -5,6 +5,10 @@
 }
 
 .sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
@@ -20,6 +24,7 @@
 }
 
 .main {
+  container: main / inline-size;
   padding: 56px 72px;
   min-width: 0;
 }
@@ -30,6 +35,8 @@
   }
 
   .sidebar {
+    position: static;
+    height: auto;
     border-right: 0;
     border-bottom: 1px solid var(--color-rule);
   }
@@ -37,4 +44,10 @@
   .main {
     padding: var(--space-6) var(--space-5);
   }
+}
+
+.notice {
+  margin: -32px 0 32px;
+  font-size: var(--text-xs);
+  color: var(--color-muted);
 }

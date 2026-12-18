@@ -1,60 +1,58 @@
-import { useEffect, useState } from "react";
+import { NavigationProvider, useNavigation, type Route } from "./app/navigation";
+import { DeckScreen } from "./features/deck/DeckScreen";
+import { ExerciseEditor } from "./features/editor/ExerciseEditor";
+import { LibraryProvider, useLibrary } from "./features/library/library";
+import { Sidebar } from "./features/library/Sidebar";
 import { AppShell } from "./features/shell/AppShell";
-import { TopicTree } from "./features/shell/TopicTree";
-import { TodayEmpty, TodayScreen } from "./features/today/TodayScreen";
-import { getAppInfo, type AppInfo } from "./lib/api";
+import { TodayRoute } from "./features/today/TodayRoute";
+import { BackendProvider, type Backend } from "./lib/backend";
 
-type State =
-  | { status: "loading" }
-  | { status: "ready"; info: AppInfo | null }
-  | { status: "error"; message: string };
+export interface AppProps {
+  backend: Backend;
+  /** True when running on demo data in a browser, without the core. */
+  demo?: boolean;
+  now?: () => Date;
+  initialRoute?: Route;
+}
 
-export function App({ now = () => new Date() }: { now?: () => Date }) {
-  const [state, setState] = useState<State>({ status: "loading" });
-
-  useEffect(() => {
-    getAppInfo()
-      .then((info) => setState({ status: "ready", info }))
-      .catch((err: unknown) =>
-        setState({ status: "error", message: err instanceof Error ? err.message : String(err) }),
-      );
-  }, []);
-
+export function App({ backend, demo = false, now = () => new Date(), initialRoute }: AppProps) {
   return (
-    <AppShell sidebar={<TopicTree spaces={[]} onSelect={() => {}} />}>
-      <Body state={state} date={now()} />
-    </AppShell>
+    <BackendProvider backend={backend}>
+      <LibraryProvider>
+        <NavigationProvider {...(initialRoute && { initial: initialRoute })}>
+          <AppShell
+            sidebar={<Sidebar />}
+            {...(demo && { notice: "Демо-данные: ядро не подключено, изменения не сохраняются" })}
+          >
+            <Main now={now} />
+          </AppShell>
+        </NavigationProvider>
+      </LibraryProvider>
+    </BackendProvider>
   );
 }
 
-function Body({ state, date }: { state: State; date: Date }) {
-  switch (state.status) {
-    case "loading":
-      return <p role="status">Открываем базу…</p>;
-    case "error":
+function Main({ now }: { now: () => Date }) {
+  const { state } = useLibrary();
+  const { route } = useNavigation();
+  if (state.status === "loading") return <p role="status">Открываем базу…</p>;
+  if (state.status === "error") {
+    return <p role="alert">Не удалось открыть базу: {state.message}. Перезапустите приложение.</p>;
+  }
+  switch (route.name) {
+    case "today":
+      return <TodayRoute now={now} />;
+    case "deck":
+      return <DeckScreen key={route.deckId} deckId={route.deckId} />;
+    case "new-exercise":
+      return <ExerciseEditor key={`new-${route.deckId}`} deckId={route.deckId} />;
+    case "edit-exercise":
       return (
-        <p role="alert">Не удалось открыть базу: {state.message}. Перезапустите приложение.</p>
-      );
-    case "ready":
-      // Topics and exercises arrive in phase 3; until then a filled database
-      // can only mean nothing is due.
-      if (state.info && state.info.spaces > 0) {
-        return (
-          <TodayScreen
-            today={{ date, dueCount: 0, minutes: 0, spaces: [], fading: [] }}
-            onStart={() => {}}
-          />
-        );
-      }
-      return (
-        <>
-          <TodayEmpty date={date} />
-          {!state.info && (
-            <p role="status" style={{ marginTop: 32, fontSize: 13, color: "var(--color-muted)" }}>
-              Режим разработки интерфейса: ядро не подключено.
-            </p>
-          )}
-        </>
+        <ExerciseEditor
+          key={route.exerciseId}
+          deckId={route.deckId}
+          exerciseId={route.exerciseId}
+        />
       );
   }
 }
