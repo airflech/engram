@@ -11,12 +11,12 @@ mod summary;
 pub use queue::{interleave, QueueItem};
 pub use summary::{DeckSummary, FadingItem, SpaceSummary, TodaySummary};
 
-use chrono::{DateTime, Duration, Utc};
 use engram_core::{
     grade, rating_for, Confidence, ExerciseId, GradeError, Outcome, Rating, Response,
 };
 use engram_scheduler::{Fsrs, MemoryState, Scheduler};
 use engram_storage::{ReviewRecord, Storage, StorageError};
+use jiff::{SignedDuration, Timestamp};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, thiserror::Error)]
@@ -74,7 +74,7 @@ pub struct AnswerResult {
     /// Automatic grading, if the kind is auto-graded.
     pub outcome: Option<Outcome>,
     pub rating: Rating,
-    pub next_due: DateTime<Utc>,
+    pub next_due: Timestamp,
 }
 
 /// The application: storage plus a scheduler plus settings.
@@ -121,7 +121,7 @@ impl<S: Scheduler> Engram<S> {
 
     /// Start of the learner's day in UTC. Day boundaries follow the
     /// caller's clock; the shell passes local midnight.
-    fn new_budget(&self, day_start: DateTime<Utc>) -> Result<u32> {
+    fn new_budget(&self, day_start: Timestamp) -> Result<u32> {
         let seen = self.storage.new_seen_since(day_start)?;
         Ok(self.settings.new_per_day.saturating_sub(seen))
     }
@@ -129,11 +129,7 @@ impl<S: Scheduler> Engram<S> {
     /// Today's queue: due reviews, weakest memory first, then today's new
     /// material; topics interleaved so the same deck rarely repeats twice
     /// in a row.
-    pub fn today_queue(
-        &self,
-        now: DateTime<Utc>,
-        day_start: DateTime<Utc>,
-    ) -> Result<Vec<QueueItem>> {
+    pub fn today_queue(&self, now: Timestamp, day_start: Timestamp) -> Result<Vec<QueueItem>> {
         let mut due: Vec<QueueItem> = self
             .storage
             .due_exercises(now, None, self.settings.max_reviews)?
@@ -166,7 +162,7 @@ impl<S: Scheduler> Engram<S> {
         id: ExerciseId,
         answer: &Answer,
         duration_ms: u32,
-        now: DateTime<Utc>,
+        now: Timestamp,
     ) -> Result<AnswerResult> {
         let stored = self.storage.get_exercise(id)?;
         let (outcome, rating, confidence) = match answer {
@@ -200,17 +196,13 @@ impl<S: Scheduler> Engram<S> {
     }
 
     /// When each rating button would schedule the exercise next.
-    pub fn preview(&self, id: ExerciseId, now: DateTime<Utc>) -> Result<[(Rating, Duration); 4]> {
+    pub fn preview(&self, id: ExerciseId, now: Timestamp) -> Result<[(Rating, SignedDuration); 4]> {
         let state: Option<MemoryState> = self.storage.memory_state(id)?;
         Ok(self.scheduler.preview(state.as_ref(), now))
     }
 
     /// Numbers and lists for the Today screen.
-    pub fn today_summary(
-        &self,
-        now: DateTime<Utc>,
-        day_start: DateTime<Utc>,
-    ) -> Result<TodaySummary> {
+    pub fn today_summary(&self, now: Timestamp, day_start: Timestamp) -> Result<TodaySummary> {
         summary::build(self, now, day_start)
     }
 }
@@ -218,15 +210,14 @@ impl<S: Scheduler> Engram<S> {
 #[cfg(test)]
 pub(crate) mod test_util {
     use super::*;
-    use chrono::TimeZone;
     use engram_core::{Content, DeckId, Exercise};
 
-    pub fn t0() -> DateTime<Utc> {
-        Utc.with_ymd_and_hms(2026, 12, 18, 9, 0, 0).unwrap()
+    pub fn t0() -> Timestamp {
+        "2026-12-18T09:00:00Z".parse().unwrap()
     }
 
-    pub fn day_start() -> DateTime<Utc> {
-        Utc.with_ymd_and_hms(2026, 12, 18, 0, 0, 0).unwrap()
+    pub fn day_start() -> Timestamp {
+        "2026-12-18T00:00:00Z".parse().unwrap()
     }
 
     pub fn tf(n: usize, answer: bool) -> Exercise {
@@ -364,7 +355,7 @@ mod tests {
             ServiceError::Storage(StorageError::NotFound("exercise"))
         ));
         assert!(
-            app.preview(ExerciseId(9), t0()).unwrap()[0].1 > Duration::zero(),
+            app.preview(ExerciseId(9), t0()).unwrap()[0].1 > SignedDuration::ZERO,
             "preview of unseen state works"
         );
     }

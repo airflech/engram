@@ -10,8 +10,7 @@ publish = false
 
 [dependencies]
 engram-core.workspace = true
-chrono.workspace = true
-rs-fsrs.workspace = true
+jiff.workspace = true
 serde.workspace = true
 
 [dev-dependencies]

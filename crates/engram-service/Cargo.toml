@@ -10,14 +10,14 @@ publish = false
 
 [features]
 # Derive TypeScript types for the desktop UI (see src-tauri bindings test).
-ts = ["dep:ts-rs", "engram-core/ts", "ts-rs/chrono-impl"]
+ts = ["dep:ts-rs", "engram-core/ts", "ts-rs/jiff-impl"]
 
 [dependencies]
 ts-rs = { workspace = true, optional = true }
 engram-core.workspace = true
 engram-scheduler.workspace = true
 engram-storage.workspace = true
-chrono.workspace = true
+jiff.workspace = true
 serde.workspace = true
 thiserror.workspace = true
 

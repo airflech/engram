@@ -1,10 +1,10 @@
 //! The Today screen: what is due, how long it takes, what is fading.
 
 use crate::{Engram, Result};
-use chrono::{DateTime, Utc};
 use engram_core::{DeckId, ExerciseId, SpaceId};
 use engram_scheduler::Scheduler;
 use engram_storage::Deck;
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
@@ -93,8 +93,8 @@ fn mean(values: &[f64]) -> Option<f64> {
 
 pub(crate) fn build<S: Scheduler>(
     app: &Engram<S>,
-    now: DateTime<Utc>,
-    day_start: DateTime<Utc>,
+    now: Timestamp,
+    day_start: Timestamp,
 ) -> Result<TodaySummary> {
     let storage = app.storage();
     let queue = app.today_queue(now, day_start)?;
@@ -163,7 +163,10 @@ pub(crate) fn build<S: Scheduler>(
                 prompt: q.exercise.exercise.content.preview_text(),
                 path: path_of(q.exercise.deck_id, &by_id),
                 retention: r,
-                overdue_days: u32::try_from((now - due).num_days().max(0)).unwrap_or(u32::MAX),
+                overdue_days: u32::try_from(
+                    due.duration_until(now).as_secs().div_euclid(86_400).max(0),
+                )
+                .unwrap_or(u32::MAX),
             }
         })
         .collect();
@@ -191,7 +194,7 @@ pub(crate) fn build<S: Scheduler>(
 mod tests {
     use crate::test_util::*;
     use crate::{Answer, Rating};
-    use chrono::Duration;
+    use jiff::SignedDuration;
 
     #[test]
     fn empty_library_has_nothing_due() {
@@ -224,7 +227,7 @@ mod tests {
                 rating: Rating::Hard,
             },
             0,
-            t0() - Duration::days(40),
+            t0() - SignedDuration::from_hours(24 * 40),
         )
         .unwrap();
 
