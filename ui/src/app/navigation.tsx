@@ -6,7 +6,8 @@ export type Route =
   | { name: "deck"; deckId: DeckId }
   | { name: "new-exercise"; deckId: DeckId }
   | { name: "edit-exercise"; deckId: DeckId; exerciseId: ExerciseId }
-  | { name: "session" };
+  | { name: "session" }
+  | { name: "import" };
 
 export interface Navigation {
   route: Route;

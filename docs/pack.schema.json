@@ -1,0 +1,399 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "engram pack",
+  "description": "A pack as written to a file.",
+  "type": "object",
+  "properties": {
+    "decks": {
+      "description": "Topics, each with exercises and subtopics.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/PackDeck"
+      }
+    },
+    "description": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "format": {
+      "description": "Always `engram-pack`.",
+      "type": "string"
+    },
+    "title": {
+      "description": "What the pack is about, shown before importing.",
+      "type": "string"
+    },
+    "version": {
+      "description": "Format version, currently 1.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "format",
+    "version",
+    "title",
+    "decks"
+  ],
+  "$defs": {
+    "Category": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "items"
+      ]
+    },
+    "ChoiceOption": {
+      "type": "object",
+      "properties": {
+        "correct": {
+          "type": "boolean",
+          "default": false
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "text"
+      ]
+    },
+    "PackDeck": {
+      "description": "A topic of a pack.",
+      "type": "object",
+      "properties": {
+        "decks": {
+          "description": "Subtopics.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PackDeck"
+          }
+        },
+        "exercises": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PackExercise"
+          }
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ]
+    },
+    "PackExercise": {
+      "description": "An exercise with its tags.",
+      "type": "object",
+      "properties": {
+        "explanation": {
+          "description": "Shown after answering: why the answer is what it is.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "hint": {
+          "description": "Offered before answering, on request.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "back": {
+              "type": "string"
+            },
+            "front": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "flashcard"
+            },
+            "reversible": {
+              "description": "Also ask back → front.",
+              "type": "boolean",
+              "default": false
+            }
+          },
+          "required": [
+            "kind",
+            "front",
+            "back"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "cloze"
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "text"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "multiple_choice"
+            },
+            "options": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ChoiceOption"
+              }
+            },
+            "prompt": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "prompt",
+            "options"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "answer": {
+              "type": "boolean"
+            },
+            "kind": {
+              "type": "string",
+              "const": "true_false"
+            },
+            "statement": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "statement",
+            "answer"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "answers": {
+              "description": "Every accepted answer; the first is shown as the reference.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "kind": {
+              "type": "string",
+              "const": "type_in"
+            },
+            "prompt": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "prompt",
+            "answers"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "items": {
+              "description": "Items in the correct order.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "kind": {
+              "type": "string",
+              "const": "ordering"
+            },
+            "prompt": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "prompt",
+            "items"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "matching"
+            },
+            "pairs": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Pair"
+              }
+            },
+            "prompt": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "prompt",
+            "pairs"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "categories": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Category"
+              }
+            },
+            "kind": {
+              "type": "string",
+              "const": "categorize"
+            },
+            "prompt": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "prompt",
+            "categories"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "image": {
+              "description": "Media file name inside the pack or the media store.",
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "image_occlusion"
+            },
+            "regions": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Region"
+              }
+            }
+          },
+          "required": [
+            "kind",
+            "image",
+            "regions"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "free_recall"
+            },
+            "prompt": {
+              "type": "string"
+            },
+            "reference": {
+              "description": "Model answer to compare with.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "prompt",
+            "reference"
+          ]
+        }
+      ]
+    },
+    "Pair": {
+      "type": "object",
+      "properties": {
+        "left": {
+          "type": "string"
+        },
+        "right": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "left",
+        "right"
+      ]
+    },
+    "Region": {
+      "description": "Area of an image to hide, in fractions of its width and height.",
+      "type": "object",
+      "properties": {
+        "height": {
+          "type": "number",
+          "format": "double"
+        },
+        "label": {
+          "type": "string"
+        },
+        "width": {
+          "type": "number",
+          "format": "double"
+        },
+        "x": {
+          "type": "number",
+          "format": "double"
+        },
+        "y": {
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "required": [
+        "x",
+        "y",
+        "width",
+        "height",
+        "label"
+      ]
+    }
+  }
+}

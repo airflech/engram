@@ -7,7 +7,10 @@
 
 use crate::AppState;
 use engram_core::{DeckId, Exercise, ExerciseId, Issue, MediaInfo, Rating, SpaceId};
-use engram_service::{Answer, AnswerResult, Engram, ServiceError, TodaySummary};
+use engram_service::{
+    Answer, AnswerResult, Engram, ExportTarget, ImportPreview, ImportReport, ImportTarget,
+    PackFile, ServiceError, TodaySummary,
+};
 use engram_storage::{StorageError, StoredExercise};
 use jiff::Timestamp;
 use serde::Serialize;
@@ -75,6 +78,8 @@ pub enum ErrorKind {
     Invalid,
     InvalidExercise,
     WrongAnswerType,
+    /// A file to import could not be read; `message` says why, for the learner.
+    BadPack,
     Internal,
 }
 
@@ -129,13 +134,19 @@ impl From<ServiceError> for CommandError {
     }
 }
 
+impl From<engram_core::pack::PackError> for CommandError {
+    fn from(e: engram_core::pack::PackError) -> Self {
+        Self::new(ErrorKind::BadPack, e.to_string())
+    }
+}
+
 type Res<T> = Result<T, CommandError>;
 
 /// The use cases behind each command, free of Tauri.
 pub mod ops {
     use super::{
         AppInfo, DeckId, Engram, Exercise, ExerciseId, ExerciseView, IntervalPreview, MediaInfo,
-        QueueCard, Res, Timestamp,
+        PackFile, QueueCard, Res, Timestamp,
     };
     use engram_storage::StorageError;
 
@@ -207,6 +218,63 @@ pub mod ops {
         Ok(app.storage_mut().add_exercise(deck, exercise, &tags)?)
     }
 
+    /// Read a file to import, by what its name says it is: an Anki deck,
+    /// a table of flashcards, or an engram pack (`.engram` or `.json`).
+    pub fn read_import(bytes: &[u8], file_name: &str) -> Res<PackFile> {
+        let path = std::path::Path::new(file_name);
+        let title = path
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or("Импорт")
+            .trim();
+        let title = if title.is_empty() {
+            "Импорт"
+        } else {
+            title
+        };
+        let ext = path
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or_default()
+            .to_ascii_lowercase();
+        Ok(match ext.as_str() {
+            "apkg" | "colpkg" => engram_service::read_anki(bytes, title)?,
+            "csv" | "tsv" | "txt" => {
+                let text = std::str::from_utf8(bytes).map_err(|_| {
+                    engram_core::pack::PackError::Shape(
+                        "таблица не в кодировке UTF-8: сохраните её как «CSV UTF-8»".to_owned(),
+                    )
+                })?;
+                engram_service::read_csv(text, title)?
+            }
+            _ => engram_service::read_pack(bytes)?,
+        })
+    }
+
+    /// Decode a `%`-escaped file name, as `encodeURIComponent` writes it.
+    pub fn file_name_from_header(raw: &str) -> String {
+        let bytes = raw.as_bytes();
+        let mut out = Vec::with_capacity(bytes.len());
+        let mut i = 0;
+        while i < bytes.len() {
+            let hex = bytes
+                .get(i + 1..i + 3)
+                .and_then(|h| std::str::from_utf8(h).ok())
+                .and_then(|h| u8::from_str_radix(h, 16).ok());
+            match (bytes[i], hex) {
+                (b'%', Some(b)) => {
+                    out.push(b);
+                    i += 3;
+                }
+                (b, _) => {
+                    out.push(b);
+                    i += 1;
+                }
+            }
+        }
+        String::from_utf8_lossy(&out).into_owned()
+    }
+
     pub fn set_tags(app: &mut Engram, id: ExerciseId, tags: &[String]) -> Res<()> {
         let tags: Vec<&str> = tags.iter().map(String::as_str).collect();
         Ok(app.storage_mut().set_tags(id, &tags)?)
@@ -221,13 +289,25 @@ fn with<T>(state: &tauri::State<'_, AppState>, f: impl FnOnce(&mut Engram) -> Re
     f(&mut app)
 }
 
+fn pending<T>(
+    state: &tauri::State<'_, AppState>,
+    f: impl FnOnce(&mut Option<PackFile>) -> T,
+) -> Res<T> {
+    let mut p = state
+        .pending
+        .lock()
+        .map_err(|_| CommandError::new(ErrorKind::Internal, "state lock poisoned".to_owned()))?;
+    Ok(f(&mut p))
+}
+
 // Tauri hands state and arguments over by value.
 #[allow(clippy::needless_pass_by_value)]
 mod handlers {
+    use super::pending;
     use super::{
         ops, with, Answer, AnswerResult, AppInfo, AppState, CommandError, DeckId, ErrorKind,
-        Exercise, ExerciseId, ExerciseView, IntervalPreview, MediaInfo, QueueCard, Res, SpaceId,
-        Timestamp, TodaySummary,
+        Exercise, ExerciseId, ExerciseView, ExportTarget, ImportPreview, ImportReport,
+        ImportTarget, IntervalPreview, MediaInfo, QueueCard, Res, SpaceId, Timestamp, TodaySummary,
     };
     use tauri::ipc::{InvokeBody, Request};
     type State<'a> = tauri::State<'a, AppState>;
@@ -361,6 +441,87 @@ mod handlers {
             ));
         };
         with(&state, |a| ops::add_media(a, bytes))
+    }
+
+    /// Read a file to import (raw body, name in `x-file-name`) and keep it
+    /// until [`import_pending`]; returns what it holds.
+    #[tauri::command]
+    pub fn read_import(state: State<'_>, request: Request<'_>) -> Res<ImportPreview> {
+        let InvokeBody::Raw(bytes) = request.body() else {
+            return Err(CommandError::new(
+                ErrorKind::Invalid,
+                "send the file as raw bytes".to_owned(),
+            ));
+        };
+        let name = request
+            .headers()
+            .get("x-file-name")
+            .and_then(|v| v.to_str().ok())
+            .map(ops::file_name_from_header)
+            .unwrap_or_default();
+        let file = ops::read_import(bytes, &name)?;
+        let preview = engram_service::preview(&file);
+        pending(&state, |p| *p = Some(file))?;
+        Ok(preview)
+    }
+
+    /// Same as [`read_import`] for pasted pack text.
+    #[tauri::command]
+    pub fn read_import_text(state: State<'_>, text: String) -> Res<ImportPreview> {
+        let file = engram_service::read_pack(text.as_bytes())?;
+        let preview = engram_service::preview(&file);
+        pending(&state, |p| *p = Some(file))?;
+        Ok(preview)
+    }
+
+    /// Import the file last read.
+    #[tauri::command]
+    pub fn import_pending(state: State<'_>, target: ImportTarget) -> Res<ImportReport> {
+        let file = pending(&state, Option::take)?.ok_or_else(|| {
+            CommandError::new(ErrorKind::NotFound, "nothing read to import".to_owned())
+        })?;
+        let report = with(&state, |a| Ok(a.import(&file, &target)?));
+        if report.is_err() {
+            // Nothing was added: keep the file for another try, e.g. under another name.
+            pending(&state, |p| *p = Some(file))?;
+        }
+        report
+    }
+
+    /// Ask where to save and write a `.engram` pack; `None` if cancelled.
+    #[tauri::command]
+    pub async fn export_pack(
+        app: tauri::AppHandle,
+        state: State<'_>,
+        target: ExportTarget,
+    ) -> Res<Option<String>> {
+        use tauri_plugin_dialog::DialogExt;
+        let (title, bytes) = with(&state, |a| Ok(a.export(target)?))?;
+        let safe: String = title
+            .chars()
+            .map(|c| {
+                if r#"/\:*?"<>|"#.contains(c) || c.is_control() {
+                    '_'
+                } else {
+                    c
+                }
+            })
+            .collect();
+        let Some(path) = app
+            .dialog()
+            .file()
+            .set_file_name(format!("{}.engram", safe.trim()))
+            .add_filter("Пакет engram", &["engram"])
+            .blocking_save_file()
+        else {
+            return Ok(None);
+        };
+        let path = path
+            .into_path()
+            .map_err(|e| CommandError::new(ErrorKind::Internal, e.to_string()))?;
+        std::fs::write(&path, bytes)
+            .map_err(|e| CommandError::new(ErrorKind::Internal, e.to_string()))?;
+        Ok(path.file_name().map(|n| n.to_string_lossy().into_owned()))
     }
 
     #[tauri::command]
@@ -515,6 +676,52 @@ mod tests {
         assert_eq!(e.kind, ErrorKind::Internal);
     }
 
+    /// The JSON Schema of packs, for people and AIs writing them.
+    /// Regenerate with `UPDATE_BINDINGS=1 cargo test -p engram-app bindings`.
+    #[test]
+    fn bindings_pack_schema_is_up_to_date() {
+        let schema = schemars::schema_for!(engram_core::pack::Pack);
+        let out = serde_json::to_string_pretty(&schema).unwrap() + "\n";
+        let path =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../docs/pack.schema.json");
+        if std::env::var_os("UPDATE_BINDINGS").is_some() {
+            std::fs::write(&path, &out).unwrap();
+        }
+        let current = std::fs::read_to_string(&path)
+            .unwrap_or_default()
+            .replace("\r\n", "\n");
+        assert!(current == out, "docs/pack.schema.json is stale; run UPDATE_BINDINGS=1 cargo test -p engram-app bindings");
+    }
+
+    #[test]
+    fn reads_imports_by_file_name() {
+        let pack = r#"{"title": "T", "decks": [{"name": "A", "exercises": [{"kind": "true_false", "statement": "x", "answer": true}]}]}"#;
+        assert_eq!(
+            ops::read_import(pack.as_bytes(), "a.json")
+                .unwrap()
+                .checked
+                .exercise_count(),
+            1
+        );
+        assert_eq!(
+            ops::read_import(pack.as_bytes(), "").unwrap().checked.title,
+            "T"
+        );
+        let csv = ops::read_import("a;b".as_bytes(), "Слова.csv").unwrap();
+        assert_eq!(csv.checked.title, "Слова");
+        let e = ops::read_import(&[0xff], "x.tsv").unwrap_err();
+        assert_eq!(e.kind, ErrorKind::BadPack);
+        assert!(e.message.contains("UTF-8"));
+        assert_eq!(
+            ops::read_import(b"x", "d.apkg").unwrap_err().kind,
+            ErrorKind::BadPack
+        );
+        assert_eq!(
+            ops::file_name_from_header("%D0%9A%20x%zz.csv%"),
+            "К x%zz.csv%"
+        );
+    }
+
     /// Regenerate with `UPDATE_BINDINGS=1 cargo test -p engram-app bindings`.
     #[test]
     fn bindings_are_up_to_date() {
@@ -536,6 +743,12 @@ mod tests {
             c::MediaType::decl(&cfg),
             c::MediaInfo::decl(&cfg),
             c::Issue::decl(&cfg),
+            c::pack::PackIssue::decl(&cfg),
+            s::ImportPreview::decl(&cfg),
+            s::PreviewDeck::decl(&cfg),
+            s::ImportTarget::decl(&cfg),
+            s::ImportReport::decl(&cfg),
+            s::ExportTarget::decl(&cfg),
             c::ExerciseKind::decl(&cfg),
             c::Response::decl(&cfg),
             c::Outcome::decl(&cfg),

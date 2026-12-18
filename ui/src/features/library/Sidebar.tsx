@@ -9,7 +9,7 @@ import {
   TopicItem,
 } from "../../design-system/components";
 import { useBackend } from "../../lib/backend";
-import type { DeckId, DeckSummary, SpaceId, SpaceSummary } from "../../lib/bindings";
+import type { DeckId, DeckSummary, ExportTarget, SpaceId, SpaceSummary } from "../../lib/bindings";
 import { useLibrary } from "./library";
 import { actionError, nameError } from "./messages";
 import { childrenOf, deletionImpact, moveTargets, subtree } from "./tree";
@@ -38,6 +38,7 @@ export function Sidebar() {
   const [pending, setPending] = useState<Pending | null>(null);
   const [moveTo, setMoveTo] = useState<string>(ROOT);
   const [problem, setProblem] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   if (state.status !== "ready") return null;
   const spaces = state.summary.spaces;
@@ -63,6 +64,17 @@ export function Sidebar() {
       setProblem(actionError(error));
     }
     await refresh();
+  };
+
+  const exportPack = async (target: ExportTarget) => {
+    setNotice(null);
+    try {
+      const saved = await backend.exportPack(target);
+      setProblem(null);
+      if (saved) setNotice(`Сохранено в файл «${saved}».`);
+    } catch {
+      setProblem("Не удалось сохранить файл. Попробуйте ещё раз или выберите другую папку.");
+    }
   };
 
   const newDeckRow = (space: SpaceSummary, parentId: DeckId | null, depth: number): ReactNode =>
@@ -127,6 +139,10 @@ export function Sidebar() {
                     },
                   },
                   {
+                    label: "Сохранить в файл…",
+                    onSelect: () => void exportPack({ type: "deck", id: deck.id }),
+                  },
+                  {
                     label: "Удалить…",
                     danger: true,
                     onSelect: () => setPending({ type: "delete-deck", space, deck }),
@@ -179,6 +195,14 @@ export function Sidebar() {
                     label: "Переименовать",
                     onSelect: () => setEditing({ type: "rename-space", id: space.id }),
                   },
+                  ...(space.decks.length > 0
+                    ? [
+                        {
+                          label: "Сохранить в файл…",
+                          onSelect: () => void exportPack({ type: "space", id: space.id }),
+                        },
+                      ]
+                    : []),
                   {
                     label: "Удалить…",
                     danger: true,
@@ -210,6 +234,11 @@ export function Sidebar() {
           {problem}
         </p>
       )}
+      {notice && (
+        <p className={s.notice} role="status">
+          {notice}
+        </p>
+      )}
 
       <div className={s.footer}>
         {editing?.type === "new-space" ? (
@@ -230,9 +259,23 @@ export function Sidebar() {
             }}
           />
         ) : (
-          <button type="button" className={s.add} onClick={() => setEditing({ type: "new-space" })}>
-            Новое пространство
-          </button>
+          <div className={s.footerActions}>
+            <button
+              type="button"
+              className={s.add}
+              onClick={() => setEditing({ type: "new-space" })}
+            >
+              Новое пространство
+            </button>
+            <button
+              type="button"
+              className={s.add}
+              aria-current={route.name === "import" ? "page" : undefined}
+              onClick={() => go({ name: "import" })}
+            >
+              Импорт
+            </button>
+          </div>
         )}
         {spaces.some((sp) => sp.decks.length > 0) && (
           <p className={s.legend}>Чем бледнее тема, тем больше в ней забылось.</p>

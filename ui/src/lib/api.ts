@@ -1,4 +1,10 @@
-import { convertFileSrc, invoke, isTauri, type InvokeArgs } from "@tauri-apps/api/core";
+import {
+  convertFileSrc,
+  invoke,
+  isTauri,
+  type InvokeArgs,
+  type InvokeOptions,
+} from "@tauri-apps/api/core";
 import type {
   Answer,
   AnswerResult,
@@ -9,6 +15,10 @@ import type {
   Exercise,
   ExerciseId,
   ExerciseView,
+  ExportTarget,
+  ImportPreview,
+  ImportReport,
+  ImportTarget,
   IntervalPreview,
   MediaInfo,
   Issue,
@@ -37,9 +47,9 @@ function isCommandError(value: unknown): value is CommandError {
 }
 
 /** Call a command; backend errors arrive as `ApiError`. */
-async function call<T>(command: string, args?: InvokeArgs): Promise<T> {
+async function call<T>(command: string, args?: InvokeArgs, options?: InvokeOptions): Promise<T> {
   try {
-    return await invoke<T>(command, args);
+    return await (options ? invoke<T>(command, args, options) : invoke<T>(command, args));
   } catch (error) {
     if (isCommandError(error)) throw new ApiError(error);
     throw new ApiError({ kind: "internal", message: String(error), issues: [] });
@@ -92,6 +102,17 @@ export const api = {
 
   /** Store a picture; the bytes travel as the raw request body. */
   addMedia: (bytes: Uint8Array) => call<MediaInfo>("add_media", bytes),
+  /** Read a file to import and keep it until `importPending`; returns what it holds. */
+  readImport: async (file: File) =>
+    call<ImportPreview>("read_import", new Uint8Array(await file.arrayBuffer()), {
+      headers: { "x-file-name": encodeURIComponent(file.name) },
+    }),
+  /** Same as `readImport` for pack text pasted from an AI chat. */
+  readImportText: (text: string) => call<ImportPreview>("read_import_text", { text }),
+  importPending: (target: ImportTarget) => call<ImportReport>("import_pending", { target }),
+  /** Ask where to save a `.engram` pack; the saved file name, or null if cancelled. */
+  exportPack: (target: ExportTarget) => call<string | null>("export_pack", { target }),
+
   /** URL of a stored picture on the app's `media:` protocol. */
   mediaUrl: (name: string) => convertFileSrc(name, "media"),
 } as const;

@@ -1,6 +1,7 @@
 import { ApiError } from "./api";
 import type { Backend } from "./backend";
 import { grade, ratingFor } from "./grade";
+import { previewOf, readCsvText, readPackText, type ReadDeck, type ReadPack } from "./memoryPacks";
 import { EXTENSION, MAX_MEDIA_BYTES, MIME, sniffMedia } from "./media";
 import type {
   Content,
@@ -117,6 +118,8 @@ export function createMemoryBackend(
       ...decks.map((x) => x.id),
       ...exercises.map((x) => x.id),
     ) + 1;
+
+  let pending: ReadPack | null = null;
 
   const resolve = <T>(value: T) => Promise.resolve(structuredClone(value));
   const run = <T>(f: () => T): Promise<T> => {
@@ -355,6 +358,122 @@ export function createMemoryBackend(
       if (!media.has(name)) media.set(name, dataUrl(bytes, MIME[type]));
       return { name, type, size: bytes.length };
     },
+    readImport: async (file) => {
+      const text = await file.text();
+      const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
+      const title = file.name.replace(/\.[^.]*$/, "").trim() || "Импорт";
+      return run(() => {
+        if (["engram", "apkg", "colpkg"].includes(ext) || text.startsWith("PK")) {
+          fail(
+            "bad_pack",
+            "в браузере читаются только JSON и CSV; архивы открываются в приложении",
+          );
+        }
+        pending = ["csv", "tsv", "txt"].includes(ext)
+          ? readCsvText(text, title)
+          : readPackText(text);
+        return previewOf(pending);
+      });
+    },
+    readImportText: (text) =>
+      run(() => {
+        pending = readPackText(text);
+        return previewOf(pending);
+      }),
+    importPending: (target) =>
+      run(() => {
+        const pack = pending ?? fail("not_found", "nothing read to import");
+        let spaceId: SpaceId;
+        if (target.type === "space") spaceId = space(target.id).id;
+        else {
+          const n = name(target.name, "space");
+          if (spaces.some((x) => key(x.name) === key(n)))
+            fail("duplicate", `name already exists: ${n}`);
+          spaceId = nextId++;
+          spaces.push({ id: spaceId, name: n });
+        }
+        const report = {
+          spaceId,
+          decksCreated: 0,
+          exercisesAdded: 0,
+          duplicates: 0,
+          rejected: 0,
+          pictures: 0,
+        };
+        const place = (d: ReadDeck, parentId: DeckId | null) => {
+          let target = decks.find(
+            (x) => x.spaceId === spaceId && x.parentId === parentId && key(x.name) === key(d.name),
+          );
+          if (!target) {
+            const siblings = decks.filter((x) => x.spaceId === spaceId && x.parentId === parentId);
+            target = {
+              id: nextId++,
+              spaceId,
+              parentId,
+              name: d.name,
+              position: Math.max(-1, ...siblings.map((x) => x.position)) + 1,
+            };
+            decks.push(target);
+            report.decksCreated += 1;
+          }
+          const id = target.id;
+          const have = new Set(
+            exercises.filter((e) => e.deckId === id).map((e) => JSON.stringify(e.exercise)),
+          );
+          for (const { exercise, tags } of d.exercises) {
+            const k = JSON.stringify(exercise);
+            if (have.has(k)) {
+              report.duplicates += 1;
+              continue;
+            }
+            have.add(k);
+            exercises.push({
+              id: nextId++,
+              deckId: id,
+              exercise: structuredClone(exercise),
+              tags: cleanTags(tags),
+              createdAt: now().toISOString(),
+              reviewed: false,
+            });
+            report.exercisesAdded += 1;
+          }
+          report.rejected += d.rejected;
+          d.decks.forEach((c) => place(c, id));
+        };
+        pack.decks.forEach((d) => place(d, null));
+        pending = null;
+        return report;
+      }),
+    exportPack: (target) =>
+      run(() => {
+        const build = (d: Deck): unknown => ({
+          name: d.name,
+          exercises: exercises
+            .filter((e) => e.deckId === d.id)
+            .map((e) => ({ ...e.exercise, ...(e.tags.length ? { tags: e.tags } : {}) })),
+          decks: decks
+            .filter((c) => c.parentId === d.id)
+            .sort((a, b) => a.position - b.position)
+            .map(build),
+        });
+        const roots =
+          target.type === "deck"
+            ? [deck(target.id)]
+            : decks.filter((d) => d.spaceId === space(target.id).id && d.parentId === null);
+        const title = target.type === "deck" ? deck(target.id).name : space(target.id).name;
+        const pack = { format: "engram-pack", version: 1, title, decks: roots.map(build) };
+        const fileName = `${title}.json`;
+        if (typeof URL.createObjectURL === "function") {
+          const url = URL.createObjectURL(
+            new Blob([JSON.stringify(pack, null, 2)], { type: "application/json" }),
+          );
+          const a = Object.assign(document.createElement("a"), { href: url, download: fileName });
+          a.click();
+          URL.revokeObjectURL(url);
+        }
+        return fileName;
+      }),
+
     mediaUrl: (name) => media.get(name) ?? "",
   };
 }

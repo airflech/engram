@@ -23,10 +23,14 @@ jiff.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
 
 [dev-dependencies]
 # Only tests derive TypeScript types; release builds carry no ts-rs.
 engram-service = { workspace = true, features = ["ts"] }
+engram-core = { workspace = true, features = ["schema"] }
+schemars.workspace = true
+serde_json.workspace = true
 ts-rs = { workspace = true, features = ["jiff-impl"] }
 
 [lints]

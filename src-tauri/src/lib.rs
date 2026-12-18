@@ -13,6 +13,8 @@ use tauri::Manager;
 #[derive(Debug)]
 pub struct AppState {
     app: Mutex<Engram>,
+    /// A file read for import, waiting for the learner to confirm.
+    pending: Mutex<Option<engram_service::PackFile>>,
 }
 
 /// File name of the database inside the app data folder.
@@ -24,12 +26,14 @@ const DB_FILE: &str = "engram.db";
 /// If the window system cannot start; there is nothing to show then.
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;
             let storage = Storage::open(dir.join(DB_FILE))?;
             app.manage(AppState {
                 app: Mutex::new(Engram::new(storage)),
+                pending: Mutex::new(None),
             });
             Ok(())
         })
@@ -71,6 +75,10 @@ pub fn run() {
             commands::set_tags,
             commands::list_tags,
             commands::add_media,
+            commands::read_import,
+            commands::read_import_text,
+            commands::import_pending,
+            commands::export_pack,
         ])
         .run(tauri::generate_context!())
         .expect("error while running engram");
