@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { Checkbox, Choice, TextArea, TextField } from "../../design-system/components";
 import type { Content } from "../../lib/bindings";
 import { nextGroup } from "../../lib/cloze";
@@ -313,17 +313,23 @@ function ClozeField({
   error: string | undefined;
 }) {
   const area = useRef<HTMLDivElement>(null);
+  // Where to put the caret once the new text is rendered.
+  const caret = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const el = area.current?.querySelector("textarea");
+    if (!el || caret.current === null) return;
+    el.focus();
+    el.setSelectionRange(caret.current, caret.current);
+    caret.current = null;
+  }, [content.text]);
   const makeGap = () => {
     const el = area.current?.querySelector("textarea");
     if (!el) return;
     const { selectionStart: a, selectionEnd: b, value } = el;
     const word = value.slice(a, b).trim() || "…";
     const gap = `{{c${nextGroup(value)}::${word}}}`;
+    caret.current = a + gap.length;
     onChange({ ...content, text: value.slice(0, a) + gap + value.slice(b) });
-    requestAnimationFrame(() => {
-      el.focus();
-      el.setSelectionRange(a + gap.length, a + gap.length);
-    });
   };
   useShortcut("k", makeGap, { mod: true });
   return (
