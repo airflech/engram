@@ -1,0 +1,8 @@
+target
+node_modules
+pnpm-lock.yaml
+ui/dist
+ui/coverage
+src-tauri/gen
+src-tauri/icons
+CHANGELOG.md

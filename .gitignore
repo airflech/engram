@@ -1,0 +1,24 @@
+# Rust
+/target/
+src-tauri/gen/
+
+# JS
+node_modules/
+ui/dist/
+ui/coverage/
+*.tsbuildinfo
+
+# Coverage
+*.lcov
+lcov.info
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Local env
+.env
+.env.*

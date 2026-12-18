@@ -1,0 +1,25 @@
+name: Ошибка
+description: Что-то работает не так
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: Что произошло
+      description: Что вы делали, что ожидали увидеть и что увидели.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Версия engram
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Система
+      options: [macOS, Windows, Linux]
+    validations:
+      required: true

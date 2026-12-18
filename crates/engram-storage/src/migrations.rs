@@ -1,0 +1,75 @@
+//! Embedded, ordered schema migrations.
+
+use crate::{Result, StorageError};
+use rusqlite::Connection;
+
+/// Migrations in order; the schema version is the index of the last one
+/// applied, counted from 1. Never edit a released migration: add a new one.
+const MIGRATIONS: &[&str] = &[include_str!("../migrations/0001_initial.sql")];
+
+/// Latest schema version this build knows.
+#[allow(clippy::cast_possible_truncation)] // A handful of migrations, never 2^32.
+pub const LATEST: u32 = MIGRATIONS.len() as u32;
+
+pub fn current_version(conn: &Connection) -> Result<u32> {
+    Ok(conn.pragma_query_value(None, "user_version", |row| row.get(0))?)
+}
+
+pub fn run(conn: &mut Connection) -> Result<()> {
+    let found = current_version(conn)?;
+    if found > LATEST {
+        return Err(StorageError::SchemaTooNew {
+            found,
+            supported: LATEST,
+        });
+    }
+    for (version, sql) in (1u32..).zip(MIGRATIONS).skip(found as usize) {
+        let tx = conn.transaction()?;
+        tx.execute_batch(sql)?;
+        tx.pragma_update(None, "user_version", version)?;
+        tx.commit()?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Storage;
+
+    #[test]
+    fn fresh_database_reaches_latest_version() {
+        let storage = Storage::open_in_memory().unwrap();
+        assert_eq!(storage.schema_version().unwrap(), LATEST);
+    }
+
+    #[test]
+    fn running_twice_is_a_no_op() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        run(&mut conn).unwrap();
+        run(&mut conn).unwrap();
+        assert_eq!(current_version(&conn).unwrap(), LATEST);
+    }
+
+    #[test]
+    fn newer_schema_is_refused() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        conn.pragma_update(None, "user_version", LATEST + 1)
+            .unwrap();
+        let err = run(&mut conn).unwrap_err();
+        assert!(matches!(err, StorageError::SchemaTooNew { .. }));
+    }
+
+    #[test]
+    fn database_file_survives_reopen() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("engram.db");
+        {
+            let s = Storage::open(&path).unwrap();
+            s.create_space("Biology").unwrap();
+        }
+        let s = Storage::open(&path).unwrap();
+        assert_eq!(s.schema_version().unwrap(), LATEST);
+        assert_eq!(s.list_spaces().unwrap().len(), 1);
+    }
+}
