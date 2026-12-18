@@ -19,7 +19,7 @@ tauri-build = { version = "2", features = [] }
 engram-core.workspace = true
 engram-storage.workspace = true
 engram-service.workspace = true
-chrono.workspace = true
+jiff.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tauri = { version = "2", features = [] }
@@ -27,7 +27,7 @@ tauri = { version = "2", features = [] }
 [dev-dependencies]
 # Only tests derive TypeScript types; release builds carry no ts-rs.
 engram-service = { workspace = true, features = ["ts"] }
-ts-rs = { workspace = true, features = ["chrono-impl"] }
+ts-rs = { workspace = true, features = ["jiff-impl"] }
 
 [lints]
 workspace = true
