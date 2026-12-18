@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <title>engram — направление B: Тетрадь</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=Caveat:wght@500;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --sheet: #fcfdfb;
+        --grid: #d6e3ee;
+        --pen: #2847a8;
+        --red: #d9473b;
+        --pencil: #5e6670;
+        --marker: #ffe86b;
+        --text: #1e2430;
+        --cell: 24px;
+        --ui: "Golos Text", system-ui, sans-serif;
+        --hand: "Caveat", cursive;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+      body {
+        background: #b9c4cc;
+        font-family: var(--ui);
+        color: var(--text);
+        padding: 48px 0;
+      }
+      .caption {
+        width: 1200px;
+        margin: 0 auto 12px;
+        font-size: 14px;
+        color: #3e4852;
+      }
+      .window {
+        width: 1200px;
+        height: 768px;
+        margin: 0 auto 56px;
+        border-radius: 10px;
+        overflow: hidden;
+        position: relative;
+        box-shadow: 0 30px 60px -30px rgba(20, 30, 50, 0.5);
+        background-color: var(--sheet);
+        background-image:
+          linear-gradient(var(--grid) 1px, transparent 1px),
+          linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+        background-size: var(--cell) var(--cell);
+        display: grid;
+        grid-template-columns: 144px 1fr 168px;
+      }
+      /* Red margin line, like a school notebook */
+      .margin {
+        border-right: 2px solid var(--red);
+        padding: 48px 16px 0 0;
+        text-align: right;
+        font-size: 13px;
+        color: var(--pencil);
+        line-height: var(--cell);
+      }
+      .margin b {
+        display: block;
+        color: var(--text);
+        font-weight: 600;
+      }
+      .page {
+        padding: 48px 48px 0 40px;
+        line-height: var(--cell);
+      }
+
+      /* Subject dividers on the right edge */
+      .tabs {
+        padding-top: 48px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        align-items: flex-end;
+      }
+      .tab {
+        width: 156px;
+        padding: 10px 14px;
+        border-radius: 8px 0 0 8px;
+        font-size: 14px;
+        font-weight: 600;
+        color: #fff;
+        display: flex;
+        justify-content: space-between;
+      }
+      .tab span {
+        font-weight: 500;
+        opacity: 0.85;
+      }
+      .tab.anat {
+        background: #2847a8;
+        width: 168px;
+      }
+      .tab.bio {
+        background: #2f7d6b;
+      }
+      .tab.lat {
+        background: #8a5a2b;
+      }
+      .tab.eng {
+        background: #6b3fa0;
+      }
+      .tab.add {
+        background: transparent;
+        color: var(--pencil);
+        border: 1.5px dashed #a9b6c2;
+        font-weight: 500;
+      }
+
+      h1 {
+        font-size: 34px;
+        line-height: calc(var(--cell) * 2);
+        font-weight: 700;
+        letter-spacing: -0.01em;
+      }
+      .sub {
+        color: var(--pencil);
+        font-size: 16px;
+      }
+      .start {
+        margin-top: var(--cell);
+        background: var(--pen);
+        color: #fff;
+        border: 0;
+        border-radius: 6px;
+        height: calc(var(--cell) * 2);
+        padding: 0 24px;
+        font: 600 16px var(--ui);
+      }
+      .tasks {
+        margin-top: 0;
+        list-style: none;
+        padding: 0;
+      }
+      .tasks li {
+        display: grid;
+        grid-template-columns: 1fr 120px;
+        height: calc(var(--cell) * 2);
+        align-items: center;
+        font-size: 16px;
+      }
+      .tasks li em {
+        font-style: normal;
+        color: var(--pencil);
+        font-size: 14px;
+        text-align: right;
+      }
+      .tasks-title {
+        margin-top: calc(var(--cell) * 2);
+      }
+      .tasks-title,
+      .tasks h2 {
+        font-size: 18px;
+        font-weight: 600;
+        height: calc(var(--cell) * 2);
+        display: flex;
+        align-items: center;
+      }
+      .red-note {
+        font-family: var(--hand);
+        color: var(--red);
+        font-size: 24px;
+        transform: rotate(-3deg);
+        display: inline-block;
+      }
+      .stick {
+        position: absolute;
+        right: 216px;
+        top: 580px;
+        width: 220px;
+        padding: 16px 18px;
+        background: #fff6b8;
+        box-shadow: 0 10px 20px -12px rgba(0, 0, 0, 0.35);
+        transform: rotate(2deg);
+        font-size: 14px;
+        line-height: 1.5;
+      }
+      .stick b {
+        display: block;
+        font-size: 15px;
+        margin-bottom: 4px;
+      }
+
+      /* Review */
+      .q-kind {
+        color: var(--pencil);
+        font-size: 14px;
+      }
+      .question {
+        font-size: 26px;
+        line-height: calc(var(--cell) * 1.5);
+        margin-top: var(--cell);
+        max-width: 30em;
+        font-weight: 500;
+      }
+      .written {
+        margin-top: calc(var(--cell) * 2);
+        font-size: 24px;
+        color: var(--pen);
+        font-weight: 500;
+        height: calc(var(--cell) * 2);
+        display: flex;
+        align-items: center;
+        border-bottom: 2px solid var(--pen);
+        max-width: 520px;
+        position: relative;
+      }
+      .typo {
+        text-decoration: underline wavy var(--red);
+        text-underline-offset: 5px;
+      }
+      .grade {
+        position: absolute;
+        right: -150px;
+        top: -18px;
+        font-family: var(--hand);
+        color: var(--red);
+        font-size: 34px;
+        transform: rotate(-6deg);
+        line-height: 1;
+      }
+      .grade small {
+        display: block;
+        font-size: 22px;
+        margin-top: 4px;
+      }
+      .options {
+        margin-top: calc(var(--cell) * 2);
+        display: flex;
+        gap: 12px;
+      }
+      .opt {
+        height: calc(var(--cell) * 2);
+        padding: 0 18px;
+        border-radius: 6px;
+        border: 1.5px solid #a9b6c2;
+        background: var(--sheet);
+        font: 500 15px var(--ui);
+        color: var(--text);
+      }
+      .opt.primary {
+        background: var(--pen);
+        border-color: var(--pen);
+        color: #fff;
+      }
+      .opt kbd {
+        font: 500 12px var(--ui);
+        opacity: 0.7;
+        margin-left: 8px;
+      }
+      .explain {
+        margin-top: calc(var(--cell) * 2);
+        max-width: 34em;
+        font-size: 16px;
+      }
+      .explain mark {
+        background: linear-gradient(transparent 35%, var(--marker) 35% 85%, transparent 85%);
+        padding: 0 2px;
+      }
+    </style>
+  </head>
+  <body>
+    <p class="caption">
+      Экран «Сегодня». Лист в клетку, даты и служебное — на полях, предметы — закладки справа.
+    </p>
+    <div class="window">
+      <div class="margin">
+        <b>18.12</b>пятница<br /><br /><br /><br /><br /><br /><br />серия<b>12 дней</b>
+      </div>
+      <div class="page">
+        <h1>Повторить сегодня: 42 упражнения</h1>
+        <p class="sub">Примерно 18 минут. Начнём с того, что забывается быстрее.</p>
+        <button class="start">Начать повторение</button>
+        <h2 class="tasks-title">По предметам</h2>
+        <ul class="tasks">
+          <li>Биохимия: цикл Кребса <em>15 упражнений</em></li>
+          <li>Анатомия: мышцы шеи <em>12 упражнений</em></li>
+          <li>Английский: фразовые глаголы <em>8 упражнений</em></li>
+          <li>Латынь <em>6 упражнений</em></li>
+          <li>Английский: условные предложения <em>1 упражнение</em></li>
+        </ul>
+        <p style="margin-top: 24px">
+          <span class="red-note">Цикл Кребса повторить до пятницы!</span>
+        </p>
+      </div>
+      <nav class="tabs" aria-label="Предметы">
+        <div class="tab anat">Анатомия <span>16</span></div>
+        <div class="tab bio">Биохимия <span>19</span></div>
+        <div class="tab lat">Латынь <span>6</span></div>
+        <div class="tab eng">Английский <span>13</span></div>
+        <div class="tab add">Новый предмет</div>
+      </nav>
+      <div class="stick">
+        <b>Экзамен по биохимии</b>через 9 дней. Интервалы подстроены так, чтобы к 27.12 всё было
+        свежим.
+      </div>
+    </div>
+
+    <p class="caption">
+      Экран «Тренировка». Ответ пишется «ручкой», проверка — пометка учителя. Опечатку засчитываем,
+      но подчёркиваем.
+    </p>
+    <div class="window">
+      <div class="margin">
+        <b>16 / 42</b>в этой сессии<br /><br /><br /><br />Биохимия<b>цикл Кребса</b>
+      </div>
+      <div class="page">
+        <p class="q-kind">Впишите ответ</p>
+        <p class="question">Какой фермент превращает изоцитрат в α-кетоглутарат?</p>
+        <div class="written">
+          изоцитратдегидро<span class="typo">р</span>еназа
+          <div class="grade">почти ✓<small>одна опечатка</small></div>
+        </div>
+        <div class="explain">
+          Правильно: <mark>изоцитратдегидрогеназа</mark>. Реакция идёт с выделением CO₂ и
+          образованием NADH.
+        </div>
+        <div class="options">
+          <button class="opt">Забыл<kbd>1</kbd></button>
+          <button class="opt">С трудом<kbd>2</kbd></button>
+          <button class="opt primary">Вспомнил<kbd>3</kbd></button>
+          <button class="opt">Легко<kbd>4</kbd></button>
+        </div>
+      </div>
+      <div></div>
+    </div>
+  </body>
+</html>

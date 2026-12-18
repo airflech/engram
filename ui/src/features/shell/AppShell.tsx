@@ -1,0 +1,20 @@
+import type { ReactNode } from "react";
+import s from "./AppShell.module.css";
+
+export interface AppShellProps {
+  sidebar: ReactNode;
+  children: ReactNode;
+}
+
+/** Window layout: topic tree on the left, the work on the right. */
+export function AppShell({ sidebar, children }: AppShellProps) {
+  return (
+    <div className={s.shell}>
+      <nav className={s.sidebar} aria-label="Темы">
+        <div className={s.brand}>engram</div>
+        {sidebar}
+      </nav>
+      <main className={s.main}>{children}</main>
+    </div>
+  );
+}

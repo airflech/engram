@@ -1,0 +1,448 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <title>engram — направление C: Ящик</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;600;700&family=Golos+Text:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --table: #eef0ec;
+        --ink: #1d1f24;
+        --muted: #5f6570;
+        --s1: #e5533d;
+        --s2: #f2a541;
+        --s3: #3fa796;
+        --s4: #3c6fd8;
+        --s5: #2b2d42;
+        --display: "Unbounded", system-ui, sans-serif;
+        --ui: "Golos Text", system-ui, sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+      body {
+        background: #c7ccc4;
+        font-family: var(--ui);
+        color: var(--ink);
+        padding: 48px 0;
+      }
+      .caption {
+        width: 1200px;
+        margin: 0 auto 12px;
+        font-size: 14px;
+        color: #40463f;
+      }
+      .window {
+        width: 1200px;
+        height: 760px;
+        margin: 0 auto 56px;
+        background: var(--table);
+        border-radius: 14px;
+        overflow: hidden;
+        position: relative;
+        box-shadow: 0 30px 60px -30px rgba(25, 30, 20, 0.5);
+      }
+
+      .top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 24px 40px;
+      }
+      .brand {
+        font: 700 20px var(--display);
+        letter-spacing: -0.02em;
+      }
+      .nav {
+        display: flex;
+        gap: 6px;
+      }
+      .nav a {
+        padding: 8px 14px;
+        border-radius: 999px;
+        font-size: 15px;
+        font-weight: 500;
+        color: var(--muted);
+        text-decoration: none;
+      }
+      .nav a[aria-current] {
+        background: var(--ink);
+        color: #fff;
+      }
+
+      .hero {
+        padding: 24px 40px 0;
+        display: grid;
+        grid-template-columns: 1fr auto;
+        align-items: end;
+      }
+      h1 {
+        font: 600 44px/1.1 var(--display);
+        letter-spacing: -0.03em;
+        max-width: 14ch;
+      }
+      .go {
+        background: var(--s1);
+        color: #fff;
+        border: 0;
+        border-radius: 16px;
+        padding: 22px 30px;
+        font: 600 17px var(--display);
+        box-shadow: 0 6px 0 #b23a28;
+      }
+      .go small {
+        display: block;
+        font: 500 13px var(--ui);
+        opacity: 0.9;
+        margin-top: 4px;
+      }
+
+      /* The Leitner box: five compartments, stack height = number of cards */
+      .box {
+        position: absolute;
+        left: 40px;
+        right: 40px;
+        bottom: 40px;
+        height: 380px;
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 14px;
+        align-items: end;
+      }
+      .slot {
+        position: relative;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+      }
+      .stack {
+        position: relative;
+        height: var(--h);
+        margin-bottom: -12px;
+      }
+      .stack i {
+        position: absolute;
+        left: 10px;
+        right: 10px;
+        height: 54px;
+        border-radius: 8px;
+        background: var(--c);
+        box-shadow: 0 1px 0 rgba(0, 0, 0, 0.18);
+      }
+      .stack i:nth-child(1) {
+        bottom: 0;
+      }
+      .stack i:nth-child(2) {
+        bottom: 10px;
+        transform: rotate(-1.2deg);
+        filter: brightness(1.04);
+      }
+      .stack i:nth-child(3) {
+        bottom: 20px;
+        transform: rotate(0.8deg);
+        filter: brightness(1.08);
+      }
+      .stack i:nth-child(4) {
+        bottom: 30px;
+        filter: brightness(1.12);
+      }
+      .stack .fill {
+        position: absolute;
+        left: 10px;
+        right: 10px;
+        bottom: 40px;
+        top: 0;
+        border-radius: 8px;
+        background: repeating-linear-gradient(
+          180deg,
+          var(--c) 0 8px,
+          color-mix(in oklab, var(--c), #fff 25%) 8px 10px
+        );
+      }
+      .front {
+        position: relative;
+        z-index: 2;
+        height: 92px;
+        background: #fff;
+        border-radius: 12px 12px 14px 14px;
+        padding: 14px 16px;
+        box-shadow:
+          0 -2px 0 rgba(0, 0, 0, 0.04),
+          0 10px 20px -14px rgba(0, 0, 0, 0.4);
+      }
+      .front b {
+        font: 700 28px var(--display);
+        color: var(--c);
+        letter-spacing: -0.02em;
+      }
+      .front p {
+        font-size: 13px;
+        color: var(--muted);
+        line-height: 1.35;
+        margin-top: 2px;
+      }
+      .due-tag {
+        position: absolute;
+        z-index: 3;
+        bottom: calc(var(--h) + 80px);
+        right: 18px;
+        background: var(--ink);
+        color: #fff;
+        font-size: 12px;
+        font-weight: 600;
+        padding: 4px 9px;
+        border-radius: 999px;
+      }
+
+      /* Review */
+      .session {
+        display: grid;
+        grid-template-columns: 1fr 260px;
+        gap: 40px;
+        padding: 8px 40px 0;
+      }
+      .card {
+        position: relative;
+        background: #fff;
+        border-radius: 18px;
+        height: 560px;
+        padding: 56px 64px;
+        box-shadow: 0 24px 40px -24px rgba(0, 0, 0, 0.35);
+        overflow: hidden;
+      }
+      .card::before {
+        content: "";
+        position: absolute;
+        inset: 0 0 auto 0;
+        height: 14px;
+        background: var(--s2);
+      }
+      .hole {
+        position: absolute;
+        top: 30px;
+        left: 50%;
+        width: 14px;
+        height: 14px;
+        margin-left: -7px;
+        border-radius: 50%;
+        background: var(--table);
+        box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25);
+      }
+      .where {
+        font-size: 14px;
+        color: var(--muted);
+      }
+      .question {
+        font: 500 30px/1.35 var(--display);
+        letter-spacing: -0.02em;
+        margin-top: 18px;
+        max-width: 22ch;
+      }
+      .opts {
+        margin-top: 36px;
+        display: grid;
+        gap: 10px;
+        max-width: 560px;
+      }
+      .o {
+        display: flex;
+        gap: 14px;
+        align-items: center;
+        border: 2px solid #e1e4de;
+        border-radius: 12px;
+        padding: 14px 16px;
+        font-size: 17px;
+      }
+      .o kbd {
+        font: 600 13px var(--display);
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+        background: var(--table);
+        display: grid;
+        place-items: center;
+      }
+      .o.right {
+        border-color: var(--s3);
+        background: #e7f5f2;
+      }
+      .o.right kbd {
+        background: var(--s3);
+        color: #fff;
+      }
+      .o.wrong {
+        border-color: var(--s1);
+        background: #fcebe8;
+        text-decoration: line-through;
+        text-decoration-color: rgba(229, 83, 61, 0.6);
+      }
+      .o.wrong kbd {
+        background: var(--s1);
+        color: #fff;
+      }
+      .move {
+        position: absolute;
+        right: 48px;
+        bottom: 44px;
+        text-align: right;
+      }
+      .move p {
+        font-size: 14px;
+        color: var(--muted);
+      }
+      .move b {
+        font: 600 18px var(--display);
+      }
+      .side h3 {
+        font: 600 15px var(--display);
+      }
+      .mini {
+        margin-top: 14px;
+        display: grid;
+        gap: 8px;
+      }
+      .mini div {
+        display: grid;
+        grid-template-columns: 14px 1fr auto;
+        gap: 10px;
+        align-items: center;
+        font-size: 14px;
+      }
+      .mini i {
+        width: 14px;
+        height: 14px;
+        border-radius: 4px;
+        background: var(--c);
+      }
+      .mini span:last-child {
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+      }
+      .side .left {
+        margin-top: 32px;
+        font: 600 52px var(--display);
+        letter-spacing: -0.04em;
+      }
+      .side .left + p {
+        font-size: 14px;
+        color: var(--muted);
+      }
+    </style>
+  </head>
+  <body>
+    <p class="caption">
+      Экран «Сегодня». Главное — сам ящик: пять отделений, высота стопки = число карточек. Чем
+      правее, тем прочнее память.
+    </p>
+    <div class="window">
+      <div class="top">
+        <div class="brand">engram</div>
+        <nav class="nav"><a aria-current="page">Сегодня</a><a>Темы</a><a>Статистика</a></nav>
+      </div>
+      <div class="hero">
+        <h1>42 карточки просятся на повторение</h1>
+        <button class="go">Начать повторение<small>около 18 минут</small></button>
+      </div>
+      <div class="box">
+        <div class="slot" style="--c: var(--s1); --h: 120px">
+          <span class="due-tag">19 сегодня</span>
+          <div class="stack">
+            <div class="fill"></div>
+            <i></i><i></i><i></i><i></i>
+          </div>
+          <div class="front">
+            <b>34</b>
+            <p>Новые и забытые. Повтор каждый день.</p>
+          </div>
+        </div>
+        <div class="slot" style="--c: var(--s2); --h: 180px">
+          <span class="due-tag">14 сегодня</span>
+          <div class="stack">
+            <div class="fill"></div>
+            <i></i><i></i><i></i><i></i>
+          </div>
+          <div class="front">
+            <b>61</b>
+            <p>Только начали держаться. Раз в 2–4 дня.</p>
+          </div>
+        </div>
+        <div class="slot" style="--c: var(--s3); --h: 240px">
+          <span class="due-tag">7 сегодня</span>
+          <div class="stack">
+            <div class="fill"></div>
+            <i></i><i></i><i></i><i></i>
+          </div>
+          <div class="front">
+            <b>88</b>
+            <p>Уверенно. Раз в 1–3 недели.</p>
+          </div>
+        </div>
+        <div class="slot" style="--c: var(--s4); --h: 150px">
+          <span class="due-tag">2 сегодня</span>
+          <div class="stack">
+            <div class="fill"></div>
+            <i></i><i></i><i></i><i></i>
+          </div>
+          <div class="front">
+            <b>47</b>
+            <p>Прочно. Раз в 1–3 месяца.</p>
+          </div>
+        </div>
+        <div class="slot" style="--c: var(--s5); --h: 70px">
+          <div class="stack">
+            <div class="fill"></div>
+            <i></i><i></i><i></i><i></i>
+          </div>
+          <div class="front">
+            <b>19</b>
+            <p>В долговременной памяти. Реже раза в квартал.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <p class="caption">
+      Экран «Тренировка». Цветная полоса — отделение, где сейчас карточка. После ответа видно, куда
+      она переедет.
+    </p>
+    <div class="window">
+      <div class="top">
+        <div class="brand">engram</div>
+        <nav class="nav"><a>Завершить</a></nav>
+      </div>
+      <div class="session">
+        <div class="card">
+          <span class="hole"></span>
+          <p class="where">Английский B2, условные предложения</p>
+          <p class="question">If I ___ about the meeting, I would have come.</p>
+          <div class="opts">
+            <div class="o"><kbd>1</kbd>knew</div>
+            <div class="o wrong"><kbd>2</kbd>would know</div>
+            <div class="o right"><kbd>3</kbd>had known</div>
+            <div class="o"><kbd>4</kbd>have known</div>
+          </div>
+          <div class="move">
+            <p>Ошибка: карточка вернётся</p>
+            <b>в первое отделение</b>
+          </div>
+        </div>
+        <aside class="side">
+          <h3>Эта сессия</h3>
+          <div class="mini">
+            <div style="--c: var(--s1)"><i></i><span>Вернулись назад</span><span>3</span></div>
+            <div style="--c: var(--s3)"><i></i><span>Переехали вперёд</span><span>12</span></div>
+            <div style="--c: var(--s2)"><i></i><span>Остались</span><span>1</span></div>
+          </div>
+          <div class="left">26</div>
+          <p>карточек осталось</p>
+        </aside>
+      </div>
+    </div>
+  </body>
+</html>
