@@ -18,11 +18,12 @@ import {
   withoutEmptyRows,
 } from "./draft";
 import { Preview } from "./Preview";
+import { usePictures } from "./pictures";
 import { TagInput } from "./TagInput";
 import s from "./Editor.module.css";
 
 const PLACED =
-  /^(front|back|text|prompt|statement|reference|hint|explanation|options|answers|items|pairs|categories)(\[|$)/;
+  /^(front|back|text|prompt|statement|reference|hint|explanation|options|answers|items|pairs|categories|image|regions)(\[|$)/;
 
 type Load = { status: "loading" } | { status: "ready" } | { status: "missing" };
 
@@ -50,6 +51,7 @@ export function ExerciseEditor({ deckId, exerciseId }: ExerciseEditorProps) {
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const pictures = usePictures(setProblem);
 
   useEffect(() => {
     backend.listTags().then(setKnown, () => setKnown([]));
@@ -136,6 +138,7 @@ export function ExerciseEditor({ deckId, exerciseId }: ExerciseEditorProps) {
     <div className={s.layout}>
       <form
         className={s.editor}
+        {...pictures.handlers}
         onSubmit={(e) => {
           e.preventDefault();
           void save("deck");
@@ -172,7 +175,12 @@ export function ExerciseEditor({ deckId, exerciseId }: ExerciseEditorProps) {
         )}
 
         <div className={s.fields}>
-          <ContentForm content={content} onChange={setContent} errors={errors} />
+          <ContentForm
+            content={content}
+            onChange={setContent}
+            errors={errors}
+            upload={pictures.upload}
+          />
         </div>
 
         <details className={s.more} open={Boolean(hint || explanation) || undefined}>

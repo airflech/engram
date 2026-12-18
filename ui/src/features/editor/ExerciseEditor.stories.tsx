@@ -41,3 +41,14 @@ export const EditFormula: Story = {
     />
   ),
 };
+
+export const EditDiagram: Story = {
+  name: "Схема с подписями",
+  render: () => (
+    <App
+      backend={createMemoryBackend(sampleLibrary)}
+      now={now}
+      initialRoute={{ name: "edit-exercise", deckId: 10, exerciseId: 130 }}
+    />
+  ),
+};

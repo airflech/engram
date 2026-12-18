@@ -6,7 +6,7 @@
 //! by the `bindings_are_up_to_date` test.
 
 use crate::AppState;
-use engram_core::{DeckId, Exercise, ExerciseId, Issue, Rating, SpaceId};
+use engram_core::{DeckId, Exercise, ExerciseId, Issue, MediaInfo, Rating, SpaceId};
 use engram_service::{Answer, AnswerResult, Engram, ServiceError, TodaySummary};
 use engram_storage::{StorageError, StoredExercise};
 use jiff::Timestamp;
@@ -134,9 +134,24 @@ type Res<T> = Result<T, CommandError>;
 /// The use cases behind each command, free of Tauri.
 pub mod ops {
     use super::{
-        AppInfo, DeckId, Engram, Exercise, ExerciseId, ExerciseView, IntervalPreview, QueueCard,
-        Res, Timestamp,
+        AppInfo, DeckId, Engram, Exercise, ExerciseId, ExerciseView, IntervalPreview, MediaInfo,
+        QueueCard, Res, Timestamp,
     };
+    use engram_storage::StorageError;
+
+    pub fn add_media(app: &Engram, bytes: &[u8]) -> Res<MediaInfo> {
+        Ok(app.storage().add_media(bytes)?)
+    }
+
+    /// Answer to a request on the `media:` protocol, as status, content
+    /// type and body. `path` is the request path: `/<name>`.
+    pub fn media_response(app: &Engram, path: &str) -> (u16, &'static str, Vec<u8>) {
+        match app.storage().get_media(path.trim_start_matches('/')) {
+            Ok(m) => (200, m.media_type.mime(), m.bytes),
+            Err(StorageError::NotFound(_)) => (404, "text/plain", Vec::new()),
+            Err(_) => (500, "text/plain", Vec::new()),
+        }
+    }
 
     pub fn app_info(app: &Engram) -> Res<AppInfo> {
         let s = app.storage();
@@ -210,9 +225,11 @@ fn with<T>(state: &tauri::State<'_, AppState>, f: impl FnOnce(&mut Engram) -> Re
 #[allow(clippy::needless_pass_by_value)]
 mod handlers {
     use super::{
-        ops, with, Answer, AnswerResult, AppInfo, AppState, DeckId, Exercise, ExerciseId,
-        ExerciseView, IntervalPreview, QueueCard, Res, SpaceId, Timestamp, TodaySummary,
+        ops, with, Answer, AnswerResult, AppInfo, AppState, CommandError, DeckId, ErrorKind,
+        Exercise, ExerciseId, ExerciseView, IntervalPreview, MediaInfo, QueueCard, Res, SpaceId,
+        Timestamp, TodaySummary,
     };
+    use tauri::ipc::{InvokeBody, Request};
     type State<'a> = tauri::State<'a, AppState>;
 
     #[tauri::command]
@@ -334,6 +351,18 @@ mod handlers {
         with(&state, |a| ops::set_tags(a, id, &tags))
     }
 
+    /// Store a picture sent as the raw request body.
+    #[tauri::command]
+    pub fn add_media(state: State<'_>, request: Request<'_>) -> Res<MediaInfo> {
+        let InvokeBody::Raw(bytes) = request.body() else {
+            return Err(CommandError::new(
+                ErrorKind::Invalid,
+                "send the picture as raw bytes".to_owned(),
+            ));
+        };
+        with(&state, |a| ops::add_media(a, bytes))
+    }
+
     #[tauri::command]
     pub fn list_tags(state: State<'_>) -> Res<Vec<String>> {
         with(&state, |a| Ok(a.storage().list_tags()?))
@@ -375,6 +404,22 @@ mod tests {
     }
 
     #[test]
+    fn pictures_round_trip_through_the_protocol() {
+        let (app, _) = app_with_deck();
+        let png = b"\x89PNG\r\n\x1a\n0000";
+        let info = ops::add_media(&app, png).unwrap();
+        assert_eq!(
+            ops::media_response(&app, &format!("/{}", info.name)),
+            (200, "image/png", png.to_vec())
+        );
+        let missing = format!("/{}.png", "0".repeat(64));
+        assert_eq!(ops::media_response(&app, &missing).0, 404);
+        assert_eq!(ops::media_response(&app, "/../engram.db").0, 404);
+        let err = ops::add_media(&app, b"text").unwrap_err();
+        assert_eq!(err.kind, ErrorKind::Invalid);
+    }
+
+    #[test]
     fn info_reflects_storage() {
         let (app, _) = app_with_deck();
         let info = ops::app_info(&app).unwrap();
@@ -383,7 +428,7 @@ mod tests {
         assert_eq!(info.spaces, 1);
         assert_eq!(
             serde_json::to_value(info).unwrap(),
-            serde_json::json!({ "version": engram_core::VERSION, "schemaVersion": 2, "spaces": 1 })
+            serde_json::json!({ "version": engram_core::VERSION, "schemaVersion": 3, "spaces": 1 })
         );
     }
 
@@ -488,6 +533,8 @@ mod tests {
             c::content::Pair::decl(&cfg),
             c::content::Category::decl(&cfg),
             c::content::Region::decl(&cfg),
+            c::MediaType::decl(&cfg),
+            c::MediaInfo::decl(&cfg),
             c::Issue::decl(&cfg),
             c::ExerciseKind::decl(&cfg),
             c::Response::decl(&cfg),

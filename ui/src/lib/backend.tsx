@@ -1,5 +1,6 @@
 import { createContext, use, type ReactNode } from "react";
 import type { api } from "./api";
+import { MediaUrlContext } from "./mediaUrl";
 
 /** Everything the UI can ask of the core. The Tauri `api` implements it; so does the in-memory backend. */
 export type Backend = typeof api;
@@ -7,7 +8,11 @@ export type Backend = typeof api;
 const BackendContext = createContext<Backend | null>(null);
 
 export function BackendProvider({ backend, children }: { backend: Backend; children: ReactNode }) {
-  return <BackendContext value={backend}>{children}</BackendContext>;
+  return (
+    <BackendContext value={backend}>
+      <MediaUrlContext value={backend.mediaUrl}>{children}</MediaUrlContext>
+    </BackendContext>
+  );
 }
 
 // Hooks live next to their provider on purpose; fast refresh reloads this file whole.

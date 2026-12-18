@@ -56,3 +56,21 @@
 .matter :global(.katex) {
   font-size: 1.05em;
 }
+
+.matter :global(img.picture) {
+  display: block;
+  max-width: 100%;
+  max-height: 360px;
+  height: auto;
+  border-radius: var(--radius-sm);
+}
+
+.matter :global(.picture-missing) {
+  display: inline-block;
+  padding: 0.15em 0.5em;
+  border: 1px dashed var(--color-rule);
+  border-radius: var(--radius-sm);
+  color: var(--color-ink-faded);
+  font-family: var(--font-ui);
+  font-size: 0.85em;
+}

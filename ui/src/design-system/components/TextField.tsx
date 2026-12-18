@@ -34,6 +34,7 @@ export function TextField({
           className={matter ? `${s.input} ${s.matter}` : s.input}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
+          data-matter={matter ? "" : undefined}
           {...rest}
         />
         {hint && (

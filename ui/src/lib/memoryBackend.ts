@@ -1,5 +1,6 @@
 import { ApiError } from "./api";
 import type { Backend } from "./backend";
+import { EXTENSION, MAX_MEDIA_BYTES, MIME, sniffMedia } from "./media";
 import type {
   Content,
   DeckId,
@@ -8,6 +9,7 @@ import type {
   ExerciseId,
   ExerciseView,
   Issue,
+  MediaInfo,
   QueueCard,
   SpaceId,
   TodaySummary,
@@ -37,6 +39,19 @@ export interface MemorySeed {
   spaces?: Space[];
   decks?: Deck[];
   exercises?: Omit<Stored, "reviewed" | "createdAt">[];
+  /** Pictures by name, as URLs the page can load. */
+  media?: Record<string, string>;
+}
+
+async function sha256(bytes: Uint8Array): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", bytes as Uint8Array<ArrayBuffer>);
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function dataUrl(bytes: Uint8Array, mime: string): string {
+  let binary = "";
+  for (const b of bytes) binary += String.fromCharCode(b);
+  return `data:${mime};base64,${btoa(binary)}`;
 }
 
 const key = (name: string) => name.trim().toLocaleLowerCase("ru");
@@ -79,6 +94,7 @@ export function createMemoryBackend(seed: MemorySeed = {}, newPerDay = 20): Back
     createdAt: new Date(2026, 11, 1).toISOString(),
     reviewed: false,
   }));
+  const media = new Map(Object.entries(seed.media ?? {}));
   let nextId =
     Math.max(
       0,
@@ -311,6 +327,15 @@ export function createMemoryBackend(seed: MemorySeed = {}, newPerDay = 20): Back
         return null;
       }),
     listTags: () => run(() => cleanTags(exercises.flatMap((e) => e.tags))),
+
+    addMedia: async (bytes): Promise<MediaInfo> => {
+      if (bytes.length > MAX_MEDIA_BYTES) fail("invalid", "picture is larger than 10 MB");
+      const type = sniffMedia(bytes) ?? fail("invalid", "not a PNG, JPEG, WebP or GIF picture");
+      const name = `${await sha256(bytes)}.${EXTENSION[type]}`;
+      if (!media.has(name)) media.set(name, dataUrl(bytes, MIME[type]));
+      return { name, type, size: bytes.length };
+    },
+    mediaUrl: (name) => media.get(name) ?? "",
   };
 }
 

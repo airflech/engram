@@ -7,12 +7,14 @@
 
 mod decks;
 mod exercises;
+mod media;
 mod migrations;
 mod reviews;
 mod spaces;
 
 pub use decks::Deck;
 pub use exercises::StoredExercise;
+pub use media::Media;
 pub use reviews::{DueItem, ReviewRecord};
 pub use spaces::Space;
 

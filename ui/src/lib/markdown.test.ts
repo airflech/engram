@@ -47,4 +47,21 @@ describe("renderMarkdown", () => {
   it("shows broken TeX instead of throwing", () => {
     expect(() => renderMarkdownInline("$\\frac{1}$")).not.toThrow();
   });
+
+  it("shows pictures from the app's store only", () => {
+    const name = `${"ab".repeat(32)}.png`;
+    const url = (n: string) => `media://localhost/${n}`;
+    const html = renderMarkdown(`Сердце: ![Разрез "<b>"](media:${name})`, url);
+    expect(html).toContain(
+      `<img class="picture" src="media://localhost/${name}" alt="Разрез &quot;&lt;b&gt;&quot;" loading="lazy" decoding="async">`,
+    );
+    expect(renderMarkdownInline(`![](media:${name})`, url)).toContain("<img");
+
+    const outside = renderMarkdown("![трекер](https://evil.example/pixel.png)", url);
+    expect(outside).not.toContain("<img");
+    expect(outside).toContain('<span class="picture-missing">Картинка: трекер</span>');
+    expect(renderMarkdown("![](media:../engram.db)", url)).toContain(">Картинка</span>");
+    expect(renderMarkdown(`![](media:${name})`)).not.toContain("<img");
+    expect(renderMarkdown(`![x](media:${name})`, () => "")).not.toContain("<img");
+  });
 });

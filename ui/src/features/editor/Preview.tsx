@@ -1,6 +1,7 @@
-import { Matter } from "../../design-system/components";
+import { Matter, Occlusion } from "../../design-system/components";
 import type { Content } from "../../lib/bindings";
 import { blanked, parseCloze } from "../../lib/cloze";
+import { useMediaUrl } from "../../lib/mediaUrl";
 import s from "./Editor.module.css";
 
 /** How the learner will see the exercise, and the answer revealed after. */
@@ -94,7 +95,7 @@ function Question({ content }: { content: Content }) {
         </>
       );
     case "image_occlusion":
-      return <Empty />;
+      return <Picture content={content} reveal={false} />;
     default:
       return or(content.prompt);
   }
@@ -137,7 +138,7 @@ function Answer({ content }: { content: Content }) {
     case "free_recall":
       return or(content.reference);
     case "image_occlusion":
-      return <Empty />;
+      return <Picture content={content} reveal />;
   }
 }
 
@@ -152,5 +153,29 @@ function List({ items, ordered = false }: { items: string[]; ordered?: boolean }
         </li>
       ))}
     </Tag>
+  );
+}
+
+function Picture({
+  content,
+  reveal,
+}: {
+  content: Extract<Content, { kind: "image_occlusion" }>;
+  reveal: boolean;
+}) {
+  const mediaUrl = useMediaUrl();
+  if (!content.image) return <Empty />;
+  return (
+    <>
+      <Occlusion
+        src={mediaUrl(content.image)}
+        alt="Схема"
+        regions={content.regions}
+        reveal={reveal}
+      />
+      {!reveal && content.regions.length > 0 && (
+        <p className={s.previewMeta}>Назовите части под номерами</p>
+      )}
+    </>
   );
 }

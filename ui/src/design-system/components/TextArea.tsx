@@ -51,6 +51,7 @@ export function TextArea({
           className={[s.input, s.area, matter && s.matter].filter(Boolean).join(" ")}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
+          data-matter={matter ? "" : undefined}
           {...rest}
         />
       </div>

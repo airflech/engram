@@ -1,4 +1,4 @@
-import { invoke, isTauri } from "@tauri-apps/api/core";
+import { convertFileSrc, invoke, isTauri, type InvokeArgs } from "@tauri-apps/api/core";
 import type {
   Answer,
   AnswerResult,
@@ -10,6 +10,7 @@ import type {
   ExerciseId,
   ExerciseView,
   IntervalPreview,
+  MediaInfo,
   Issue,
   QueueCard,
   SpaceId,
@@ -36,7 +37,7 @@ function isCommandError(value: unknown): value is CommandError {
 }
 
 /** Call a command; backend errors arrive as `ApiError`. */
-async function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
+async function call<T>(command: string, args?: InvokeArgs): Promise<T> {
   try {
     return await invoke<T>(command, args);
   } catch (error) {
@@ -88,4 +89,9 @@ export const api = {
   deleteExercise: (id: ExerciseId) => call<null>("delete_exercise", { id }),
   setTags: (id: ExerciseId, tags: string[]) => call<null>("set_tags", { id, tags }),
   listTags: () => call<string[]>("list_tags"),
+
+  /** Store a picture; the bytes travel as the raw request body. */
+  addMedia: (bytes: Uint8Array) => call<MediaInfo>("add_media", bytes),
+  /** URL of a stored picture on the app's `media:` protocol. */
+  mediaUrl: (name: string) => convertFileSrc(name, "media"),
 } as const;
