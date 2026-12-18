@@ -6,10 +6,10 @@
 //! by the `bindings_are_up_to_date` test.
 
 use crate::AppState;
-use chrono::{DateTime, Utc};
 use engram_core::{DeckId, Exercise, ExerciseId, Issue, Rating, SpaceId};
 use engram_service::{Answer, AnswerResult, Engram, ServiceError, TodaySummary};
 use engram_storage::{StorageError, StoredExercise};
+use jiff::Timestamp;
 use serde::Serialize;
 
 /// What the UI shows about the running app.
@@ -31,7 +31,7 @@ pub struct ExerciseView {
     pub deck_id: DeckId,
     pub exercise: Exercise,
     pub tags: Vec<String>,
-    pub created_at: DateTime<Utc>,
+    pub created_at: Timestamp,
 }
 
 impl From<StoredExercise> for ExerciseView {
@@ -134,8 +134,8 @@ type Res<T> = Result<T, CommandError>;
 /// The use cases behind each command, free of Tauri.
 pub mod ops {
     use super::{
-        AppInfo, DateTime, DeckId, Engram, Exercise, ExerciseId, ExerciseView, IntervalPreview,
-        QueueCard, Res, Utc,
+        AppInfo, DeckId, Engram, Exercise, ExerciseId, ExerciseView, IntervalPreview, QueueCard,
+        Res, Timestamp,
     };
 
     pub fn app_info(app: &Engram) -> Res<AppInfo> {
@@ -147,11 +147,7 @@ pub mod ops {
         })
     }
 
-    pub fn today_queue(
-        app: &Engram,
-        now: DateTime<Utc>,
-        day_start: DateTime<Utc>,
-    ) -> Res<Vec<QueueCard>> {
+    pub fn today_queue(app: &Engram, now: Timestamp, day_start: Timestamp) -> Res<Vec<QueueCard>> {
         Ok(app
             .today_queue(now, day_start)?
             .into_iter()
@@ -165,14 +161,14 @@ pub mod ops {
     pub fn preview_intervals(
         app: &Engram,
         id: ExerciseId,
-        now: DateTime<Utc>,
+        now: Timestamp,
     ) -> Res<Vec<IntervalPreview>> {
         Ok(app
             .preview(id, now)?
             .into_iter()
             .map(|(rating, d)| IntervalPreview {
                 rating,
-                seconds: u32::try_from(d.num_seconds().max(0)).unwrap_or(u32::MAX),
+                seconds: u32::try_from(d.as_secs().max(0)).unwrap_or(u32::MAX),
             })
             .collect())
     }
@@ -214,8 +210,8 @@ fn with<T>(state: &tauri::State<'_, AppState>, f: impl FnOnce(&mut Engram) -> Re
 #[allow(clippy::needless_pass_by_value)]
 mod handlers {
     use super::{
-        ops, with, Answer, AnswerResult, AppInfo, AppState, DateTime, DeckId, Exercise, ExerciseId,
-        ExerciseView, IntervalPreview, QueueCard, Res, SpaceId, TodaySummary, Utc,
+        ops, with, Answer, AnswerResult, AppInfo, AppState, DeckId, Exercise, ExerciseId,
+        ExerciseView, IntervalPreview, QueueCard, Res, SpaceId, Timestamp, TodaySummary,
     };
     type State<'a> = tauri::State<'a, AppState>;
 
@@ -225,13 +221,16 @@ mod handlers {
     }
 
     #[tauri::command]
-    pub fn today_summary(state: State<'_>, day_start: DateTime<Utc>) -> Res<TodaySummary> {
-        with(&state, |a| Ok(a.today_summary(Utc::now(), day_start)?))
+    pub fn today_summary(state: State<'_>, day_start: Timestamp) -> Res<TodaySummary> {
+        with(
+            &state,
+            |a| Ok(a.today_summary(Timestamp::now(), day_start)?),
+        )
     }
 
     #[tauri::command]
-    pub fn today_queue(state: State<'_>, day_start: DateTime<Utc>) -> Res<Vec<QueueCard>> {
-        with(&state, |a| ops::today_queue(a, Utc::now(), day_start))
+    pub fn today_queue(state: State<'_>, day_start: Timestamp) -> Res<Vec<QueueCard>> {
+        with(&state, |a| ops::today_queue(a, Timestamp::now(), day_start))
     }
 
     #[tauri::command]
@@ -242,13 +241,13 @@ mod handlers {
         duration_ms: u32,
     ) -> Res<AnswerResult> {
         with(&state, |a| {
-            Ok(a.answer(id, &answer, duration_ms, Utc::now())?)
+            Ok(a.answer(id, &answer, duration_ms, Timestamp::now())?)
         })
     }
 
     #[tauri::command]
     pub fn preview_intervals(state: State<'_>, id: ExerciseId) -> Res<Vec<IntervalPreview>> {
-        with(&state, |a| ops::preview_intervals(a, id, Utc::now()))
+        with(&state, |a| ops::preview_intervals(a, id, Timestamp::now()))
     }
 
     #[tauri::command]
@@ -346,12 +345,11 @@ pub use handlers::*;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::TimeZone;
     use engram_core::{Confidence, Content, Response};
     use engram_storage::Storage;
 
-    fn now() -> DateTime<Utc> {
-        Utc.with_ymd_and_hms(2026, 12, 18, 9, 0, 0).unwrap()
+    fn now() -> Timestamp {
+        "2026-12-18T09:00:00Z".parse().unwrap()
     }
 
     fn app_with_deck() -> (Engram, DeckId) {
@@ -395,7 +393,8 @@ mod tests {
         let id = ops::add_exercise(&mut app, deck, &tf(), &["экзамен".into()]).unwrap();
         let listed = ops::list_exercises(&app, deck).unwrap();
         assert_eq!(listed[0].tags, ["экзамен"]);
-        let queue = ops::today_queue(&app, now(), now() - chrono::Duration::hours(9)).unwrap();
+        let queue =
+            ops::today_queue(&app, now(), now() - jiff::SignedDuration::from_hours(9)).unwrap();
         assert_eq!(queue.len(), 1);
         assert_eq!(queue[0].retrievability, None);
         let previews = ops::preview_intervals(&app, id, now()).unwrap();

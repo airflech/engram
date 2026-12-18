@@ -55,7 +55,7 @@ mod tests {
     use super::*;
     use crate::test_util::*;
     use crate::{Answer, Rating};
-    use chrono::Duration;
+    use jiff::SignedDuration;
 
     fn decks(q: &[QueueItem]) -> Vec<i64> {
         q.iter().map(|i| i.exercise.deck_id.0).collect()
@@ -95,7 +95,7 @@ mod tests {
         let weak = app.storage_mut().add_exercise(a, &card(1), &[]).unwrap();
         let strong = app.storage_mut().add_exercise(b, &card(2), &[]).unwrap();
         // Review both long ago; the one rated Hard has lower stability now.
-        let long_ago = t0() - Duration::days(30);
+        let long_ago = t0() - SignedDuration::from_hours(24 * 30);
         app.answer(
             weak,
             &Answer::SelfRated {

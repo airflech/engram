@@ -4,11 +4,6 @@ all-features = true
 
 [advisories]
 yanked = "deny"
-ignore = [
-  # chrono is unmaintained (not vulnerable). rs-fsrs exposes chrono types,
-  # so it cannot go until the scheduler drops rs-fsrs. Tracked in docs/PLAN.md.
-  { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained; required by rs-fsrs, replacement planned" },
-]
 
 [licenses]
 confidence-threshold = 0.9

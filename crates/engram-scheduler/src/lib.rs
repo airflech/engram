@@ -8,8 +8,8 @@ mod fsrs;
 
 pub use fsrs::{Fsrs, FsrsConfig};
 
-use chrono::{DateTime, Duration, Utc};
 use engram_core::Rating;
+use jiff::{SignedDuration, Timestamp};
 use serde::{Deserialize, Serialize};
 
 /// Learning phase of an exercise.
@@ -51,8 +51,8 @@ pub struct MemoryState {
     /// 1 (easy) to 10 (hard).
     pub difficulty: f64,
     pub phase: Phase,
-    pub due: DateTime<Utc>,
-    pub last_review: DateTime<Utc>,
+    pub due: Timestamp,
+    pub last_review: Timestamp,
     /// Days between `last_review` and `due` as scheduled.
     pub scheduled_days: u32,
     pub reps: u32,
@@ -64,20 +64,19 @@ pub struct MemoryState {
 pub trait Scheduler: Send + Sync {
     /// State after answering with `rating` at `now`. `None` means the
     /// exercise has never been reviewed.
-    fn review(
-        &self,
-        state: Option<&MemoryState>,
-        rating: Rating,
-        now: DateTime<Utc>,
-    ) -> MemoryState;
+    fn review(&self, state: Option<&MemoryState>, rating: Rating, now: Timestamp) -> MemoryState;
 
     /// Probability of recalling the exercise at `now`, from 0 to 1.
-    fn retrievability(&self, state: &MemoryState, now: DateTime<Utc>) -> f64;
+    fn retrievability(&self, state: &MemoryState, now: Timestamp) -> f64;
 
     /// How long until the next review for each possible rating, to show
     /// on rating buttons.
-    fn preview(&self, state: Option<&MemoryState>, now: DateTime<Utc>) -> [(Rating, Duration); 4] {
+    fn preview(
+        &self,
+        state: Option<&MemoryState>,
+        now: Timestamp,
+    ) -> [(Rating, SignedDuration); 4] {
         [Rating::Again, Rating::Hard, Rating::Good, Rating::Easy]
-            .map(|r| (r, self.review(state, r, now).due - now))
+            .map(|r| (r, now.duration_until(self.review(state, r, now).due)))
     }
 }

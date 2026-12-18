@@ -2,15 +2,15 @@
 
 use crate::exercises::{decode, from_row, COLUMNS};
 use crate::{Result, Storage, StorageError, StoredExercise};
-use chrono::{DateTime, Utc};
 use engram_core::{Confidence, DeckId, ExerciseId, Rating};
 use engram_scheduler::{MemoryState, Phase};
+use jiff::Timestamp;
 use rusqlite::{params, OptionalExtension, Row};
 
 /// One answer, as kept in the history.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReviewRecord {
-    pub reviewed_at: DateTime<Utc>,
+    pub reviewed_at: Timestamp,
     pub rating: Rating,
     pub confidence: Option<Confidence>,
     pub duration_ms: u32,
@@ -25,8 +25,8 @@ pub struct DueItem {
 
 const STATE_COLUMNS: &str = "rs.stability, rs.difficulty, rs.phase, rs.due_at, rs.last_review, rs.scheduled_days, rs.reps, rs.lapses";
 
-fn ts(t: i64) -> DateTime<Utc> {
-    DateTime::from_timestamp(t, 0).unwrap_or_default()
+fn ts(t: i64) -> Timestamp {
+    Timestamp::from_second(t).unwrap_or_default()
 }
 
 fn state_from(r: &Row<'_>, at: usize) -> rusqlite::Result<MemoryState> {
@@ -99,8 +99,8 @@ impl Storage {
                 state.stability,
                 state.difficulty,
                 state.phase.id(),
-                state.due.timestamp(),
-                state.last_review.timestamp(),
+                state.due.as_second(),
+                state.last_review.as_second(),
                 state.scheduled_days,
                 state.reps,
                 state.lapses
@@ -110,7 +110,7 @@ impl Storage {
             "INSERT INTO review_logs (exercise_id, reviewed_at, rating, confidence, duration_ms) VALUES (?1, ?2, ?3, ?4, ?5)",
             params![
                 id.0,
-                record.reviewed_at.timestamp(),
+                record.reviewed_at.as_second(),
                 record.rating.value(),
                 record.confidence.map(confidence_id),
                 record.duration_ms
@@ -123,7 +123,7 @@ impl Storage {
     /// Exercises due at `now`, earliest first.
     pub fn due_exercises(
         &self,
-        now: DateTime<Utc>,
+        now: Timestamp,
         decks: Option<&[DeckId]>,
         limit: u32,
     ) -> Result<Vec<DueItem>> {
@@ -144,18 +144,18 @@ impl Storage {
                 "?1 IS NOT NULL{} ORDER BY e.id LIMIT ?2",
                 deck_filter(decks)
             ),
-            Utc::now(),
+            Timestamp::now(),
             u32::MAX,
         )
     }
 
-    fn reviewed(&self, filter: &str, now: DateTime<Utc>, limit: u32) -> Result<Vec<DueItem>> {
+    fn reviewed(&self, filter: &str, now: Timestamp, limit: u32) -> Result<Vec<DueItem>> {
         let sql = format!(
             "SELECT {COLUMNS}, {STATE_COLUMNS} FROM exercises e JOIN review_states rs ON rs.exercise_id = e.id WHERE {filter}"
         );
         let mut stmt = self.conn.prepare(&sql)?;
         let rows = stmt
-            .query_map(params![now.timestamp(), i64::from(limit)], |r| {
+            .query_map(params![now.as_second(), i64::from(limit)], |r| {
                 Ok((from_row(r)?, state_from(r, 5)?))
             })?
             .collect::<std::result::Result<Vec<_>, _>>()?;
@@ -188,10 +188,10 @@ impl Storage {
 
     /// How many exercises were seen for the first time since `since`, for
     /// the daily limit of new material.
-    pub fn new_seen_since(&self, since: DateTime<Utc>) -> Result<u32> {
+    pub fn new_seen_since(&self, since: Timestamp) -> Result<u32> {
         Ok(self.conn.query_row(
             "SELECT count(*) FROM (SELECT exercise_id FROM review_logs GROUP BY exercise_id HAVING min(reviewed_at) >= ?1)",
-            params![since.timestamp()],
+            params![since.as_second()],
             |r| r.get(0),
         )?)
     }
@@ -224,8 +224,8 @@ impl Storage {
 mod tests {
     use super::*;
     use crate::test_util::storage_with_deck;
-    use chrono::{Duration, TimeZone};
     use engram_core::{Content, Exercise};
+    use jiff::SignedDuration;
 
     fn card(n: u32) -> Exercise {
         Exercise {
@@ -238,24 +238,24 @@ mod tests {
         }
     }
 
-    fn t0() -> DateTime<Utc> {
-        Utc.with_ymd_and_hms(2026, 12, 18, 9, 0, 0).unwrap()
+    fn t0() -> Timestamp {
+        "2026-12-18T09:00:00Z".parse().unwrap()
     }
 
-    fn state(due: DateTime<Utc>) -> MemoryState {
+    fn state(due: Timestamp) -> MemoryState {
         MemoryState {
             stability: 3.5,
             difficulty: 5.0,
             phase: Phase::Review,
             due,
-            last_review: due - Duration::days(3),
+            last_review: due - SignedDuration::from_hours(24 * 3),
             scheduled_days: 3,
             reps: 2,
             lapses: 0,
         }
     }
 
-    fn record(at: DateTime<Utc>, rating: Rating) -> ReviewRecord {
+    fn record(at: Timestamp, rating: Rating) -> ReviewRecord {
         ReviewRecord {
             reviewed_at: at,
             rating,
@@ -269,7 +269,7 @@ mod tests {
         let (mut s, _, deck) = storage_with_deck();
         let id = s.add_exercise(deck, &card(1), &[]).unwrap();
         assert_eq!(s.memory_state(id).unwrap(), None);
-        let st = state(t0() + Duration::days(3));
+        let st = state(t0() + SignedDuration::from_hours(24 * 3));
         s.record_review(id, &st, &record(t0(), Rating::Good))
             .unwrap();
         assert_eq!(s.memory_state(id).unwrap(), Some(st.clone()));
@@ -280,7 +280,7 @@ mod tests {
             &later,
             &ReviewRecord {
                 confidence: None,
-                ..record(t0() + Duration::days(3), Rating::Hard)
+                ..record(t0() + SignedDuration::from_hours(24 * 3), Rating::Hard)
             },
         )
         .unwrap();
@@ -315,19 +315,19 @@ mod tests {
         let elsewhere = s.add_exercise(other, &card(5), &[]).unwrap();
         s.record_review(
             due_late,
-            &state(t0() - Duration::hours(1)),
+            &state(t0() - SignedDuration::from_hours(1)),
             &record(t0(), Rating::Good),
         )
         .unwrap();
         s.record_review(
             due_early,
-            &state(t0() - Duration::days(2)),
+            &state(t0() - SignedDuration::from_hours(24 * 2)),
             &record(t0(), Rating::Good),
         )
         .unwrap();
         s.record_review(
             future,
-            &state(t0() + Duration::days(1)),
+            &state(t0() + SignedDuration::from_hours(24)),
             &record(t0(), Rating::Good),
         )
         .unwrap();
@@ -368,19 +368,19 @@ mod tests {
         s.record_review(
             old,
             &state(t0()),
-            &record(t0() - Duration::days(5), Rating::Good),
+            &record(t0() - SignedDuration::from_hours(24 * 5), Rating::Good),
         )
         .unwrap();
         s.record_review(
             old,
             &state(t0()),
-            &record(t0() + Duration::hours(1), Rating::Good),
+            &record(t0() + SignedDuration::from_hours(1), Rating::Good),
         )
         .unwrap();
         s.record_review(
             today,
             &state(t0()),
-            &record(t0() + Duration::hours(2), Rating::Good),
+            &record(t0() + SignedDuration::from_hours(2), Rating::Good),
         )
         .unwrap();
         assert_eq!(

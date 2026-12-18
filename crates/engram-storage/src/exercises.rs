@@ -1,8 +1,8 @@
 //! Exercises and their tags.
 
 use crate::{name_key, Result, Storage, StorageError};
-use chrono::{DateTime, Utc};
 use engram_core::{DeckId, Exercise, ExerciseId};
+use jiff::Timestamp;
 use rusqlite::{params, OptionalExtension, Row};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -11,7 +11,7 @@ pub struct StoredExercise {
     pub deck_id: DeckId,
     pub exercise: Exercise,
     pub tags: Vec<String>,
-    pub created_at: DateTime<Utc>,
+    pub created_at: Timestamp,
 }
 
 pub(crate) const COLUMNS: &str = "e.id, e.deck_id, e.content, e.created_at, \
@@ -35,7 +35,7 @@ pub(crate) fn decode(
         deck_id: DeckId(deck),
         exercise,
         tags,
-        created_at: DateTime::from_timestamp(created, 0).unwrap_or_default(),
+        created_at: Timestamp::from_second(created).unwrap_or_default(),
     })
 }
 
