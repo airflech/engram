@@ -96,8 +96,11 @@ jobs:
           fail-on-severity: high
           comment-summary-in-pr: on-failure
 
+  # Installers are the slowest part; build them only after merge to main.
+  # Release builds in release.yml cover tags.
   bundle:
     name: Installer (${{ matrix.os }})
+    if: github.event_name == 'push'
     needs: [lint, test]
     strategy:
       fail-fast: false
