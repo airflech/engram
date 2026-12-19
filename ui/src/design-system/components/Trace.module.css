@@ -5,3 +5,10 @@
     linear-gradient(90deg, var(--color-ink) 0 var(--solid), transparent 0),
     repeating-linear-gradient(90deg, var(--color-ink-trace) 0 6px, transparent 6px 10px);
 }
+
+/* High contrast: the marks carry data, so keep their own colours legible. */
+@media (forced-colors: active) {
+  .trace {
+    forced-color-adjust: none;
+  }
+}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { NavigationProvider, useNavigation, type Route } from "./app/navigation";
 import { DeckScreen } from "./features/deck/DeckScreen";
 import { ExerciseEditor } from "./features/editor/ExerciseEditor";
@@ -85,9 +85,39 @@ function Shell({ demo, now }: { demo: boolean; now: () => Date }) {
   );
 }
 
+/**
+ * After moving to another page, put focus on its headline so keyboard and
+ * screen-reader users start there; the first page keeps the browser's focus.
+ */
+function useFocusOnNavigation(route: Route) {
+  const first = useRef(true);
+  const key = JSON.stringify(route);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    // The page may still be loading; wait for its headline briefly.
+    let tries = 0;
+    const timer = setInterval(() => {
+      const main = document.getElementById("main");
+      const heading = main?.querySelector<HTMLElement>("h1");
+      if (heading || ++tries > 20) {
+        clearInterval(timer);
+        if (!main || main.contains(document.activeElement)) return;
+        const target = heading ?? main;
+        if (heading) heading.tabIndex = -1;
+        target.focus({ preventScroll: false });
+      }
+    }, 25);
+    return () => clearInterval(timer);
+  }, [key]);
+}
+
 function Main({ now }: { now: () => Date }) {
   const { state } = useLibrary();
   const { route } = useNavigation();
+  useFocusOnNavigation(route);
   if (state.status === "loading") return <p role="status">Открываем базу…</p>;
   if (state.status === "error") {
     return <p role="alert">Не удалось открыть базу: {state.message}. Перезапустите приложение.</p>;

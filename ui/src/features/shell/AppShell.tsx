@@ -12,11 +12,14 @@ export interface AppShellProps {
 export function AppShell({ sidebar, children, notice }: AppShellProps) {
   return (
     <div className={s.shell}>
+      <a className={s.skip} href="#main">
+        К содержимому
+      </a>
       <nav className={s.sidebar} aria-label="Темы">
         <div className={s.brand}>engram</div>
         {sidebar}
       </nav>
-      <main className={s.main}>
+      <main id="main" className={s.main} tabIndex={-1}>
         {notice && (
           <p className={s.notice} role="note">
             {notice}

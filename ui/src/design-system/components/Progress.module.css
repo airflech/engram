@@ -12,3 +12,10 @@
   transform-origin: left;
   transition: transform var(--duration-base) var(--ease-out);
 }
+
+/* High contrast: the marks carry data, so keep their own colours legible. */
+@media (forced-colors: active) {
+  .track {
+    forced-color-adjust: none;
+  }
+}
