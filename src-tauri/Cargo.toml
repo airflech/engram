@@ -25,7 +25,13 @@ serde_json.workspace = true
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 
+# Updates exist for desktop builds only.
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri-plugin-updater = "2"
+tauri-plugin-process = "2"
+
 [dev-dependencies]
+tempfile.workspace = true
 # Only tests derive TypeScript types; release builds carry no ts-rs.
 engram-service = { workspace = true, features = ["ts"] }
 engram-core = { workspace = true, features = ["schema"] }

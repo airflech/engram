@@ -1,3 +1,4 @@
+import { useEffect, useMemo, useRef, useState } from "react";
 import { NavigationProvider, useNavigation, type Route } from "./app/navigation";
 import { DeckScreen } from "./features/deck/DeckScreen";
 import { ExerciseEditor } from "./features/editor/ExerciseEditor";
@@ -6,9 +7,13 @@ import { LibraryProvider, useLibrary } from "./features/library/library";
 import { Sidebar } from "./features/library/Sidebar";
 import { SessionRoute } from "./features/session/SessionRoute";
 import { AppShell } from "./features/shell/AppShell";
+import { SettingsScreen } from "./features/settings/SettingsScreen";
 import { StatsRoute } from "./features/stats/StatsRoute";
 import { TodayRoute } from "./features/today/TodayRoute";
-import { BackendProvider, type Backend } from "./lib/backend";
+import { BackendProvider, useBackend, type Backend } from "./lib/backend";
+import { noUpdater, UpdatesProvider, useUpdates, type Updater } from "./lib/updates";
+import { CommandPalette } from "./features/palette/CommandPalette";
+import { commandsFor } from "./features/palette/commands";
 
 export interface AppProps {
   backend: Backend;
@@ -16,24 +21,61 @@ export interface AppProps {
   demo?: boolean;
   now?: () => Date;
   initialRoute?: Route;
+  /** Where updates come from; none outside the desktop app. */
+  updater?: Updater;
 }
 
-export function App({ backend, demo = false, now = () => new Date(), initialRoute }: AppProps) {
+export function App({
+  backend,
+  demo = false,
+  now = () => new Date(),
+  initialRoute,
+  updater = noUpdater,
+}: AppProps) {
   return (
-    <BackendProvider backend={backend}>
-      <LibraryProvider>
-        <NavigationProvider {...(initialRoute && { initial: initialRoute })}>
-          <Shell demo={demo} now={now} />
-        </NavigationProvider>
-      </LibraryProvider>
-    </BackendProvider>
+    <UpdatesProvider updater={updater} checkOnStart={!demo}>
+      <BackendProvider backend={backend}>
+        <LibraryProvider>
+          <NavigationProvider {...(initialRoute && { initial: initialRoute })}>
+            <Shell demo={demo} now={now} />
+          </NavigationProvider>
+        </LibraryProvider>
+      </BackendProvider>
+    </UpdatesProvider>
   );
 }
 
 /** A session takes the whole window; everything else sits beside the topic tree. */
 function Shell({ demo, now }: { demo: boolean; now: () => Date }) {
-  const { route } = useNavigation();
+  const { route, go } = useNavigation();
   const { state } = useLibrary();
+  const backend = useBackend();
+  const updates = useUpdates();
+  const [palette, setPalette] = useState(false);
+  const inSession = route.name === "session" && state.status === "ready";
+  // ⌘K in a text area makes a cloze gap in the editor; everywhere else it opens the palette.
+  useEffect(() => {
+    if (inSession) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== "k" || !(e.metaKey || e.ctrlKey) || e.altKey) return;
+      if (
+        e.defaultPrevented ||
+        (e.target instanceof HTMLElement && e.target.tagName === "TEXTAREA")
+      )
+        return;
+      e.preventDefault();
+      setPalette((open) => !open);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [inSession]);
+  const commands = useMemo(
+    () =>
+      state.status === "ready"
+        ? commandsFor(state.summary, go, { backup: () => void backend.createBackup() })
+        : [],
+    [state, go, backend],
+  );
   if (route.name === "session" && state.status === "ready")
     return (
       <SessionRoute
@@ -43,18 +85,59 @@ function Shell({ demo, now }: { demo: boolean; now: () => Date }) {
       />
     );
   return (
-    <AppShell
-      sidebar={<Sidebar />}
-      {...(demo && { notice: "Демо-данные: ядро не подключено, изменения не сохраняются" })}
-    >
-      <Main now={now} />
-    </AppShell>
+    <>
+      <AppShell
+        sidebar={<Sidebar />}
+        {...(demo && { notice: "Демо-данные: ядро не подключено, изменения не сохраняются" })}
+        {...(updates.state.status === "available" &&
+          route.name !== "settings" && {
+            update: {
+              text: `Вышла версия ${updates.state.update.version}`,
+              action: "Обновить",
+              onAction: () => go({ name: "settings" }),
+            },
+          })}
+      >
+        <Main now={now} />
+      </AppShell>
+      <CommandPalette open={palette} commands={commands} onClose={() => setPalette(false)} />
+    </>
   );
+}
+
+/**
+ * After moving to another page, put focus on its headline so keyboard and
+ * screen-reader users start there; the first page keeps the browser's focus.
+ */
+function useFocusOnNavigation(route: Route) {
+  const first = useRef(true);
+  const key = JSON.stringify(route);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    // The page may still be loading; wait for its headline briefly.
+    let tries = 0;
+    const timer = setInterval(() => {
+      const main = document.getElementById("main");
+      const heading = main?.querySelector<HTMLElement>("h1");
+      if (heading || ++tries > 20) {
+        clearInterval(timer);
+        if (!main || main.contains(document.activeElement)) return;
+        const target = heading ?? main;
+        if (heading) heading.tabIndex = -1;
+        target.focus({ preventScroll: false });
+      }
+    }, 25);
+    return () => clearInterval(timer);
+  }, [key]);
 }
 
 function Main({ now }: { now: () => Date }) {
   const { state } = useLibrary();
   const { route } = useNavigation();
+  useFocusOnNavigation(route);
   if (state.status === "loading") return <p role="status">Открываем базу…</p>;
   if (state.status === "error") {
     return <p role="alert">Не удалось открыть базу: {state.message}. Перезапустите приложение.</p>;
@@ -67,6 +150,8 @@ function Main({ now }: { now: () => Date }) {
       return <ImportScreen />;
     case "stats":
       return <StatsRoute now={now} />;
+    case "settings":
+      return <SettingsScreen />;
     case "deck":
       return <DeckScreen key={route.deckId} deckId={route.deckId} />;
     case "new-exercise":

@@ -15,6 +15,9 @@ pub struct AppState {
     app: Mutex<Engram>,
     /// A file read for import, waiting for the learner to confirm.
     pending: Mutex<Option<engram_service::PackFile>>,
+    /// The database file and the folder of its backups.
+    db: std::path::PathBuf,
+    backups: std::path::PathBuf,
 }
 
 /// File name of the database inside the app data folder.
@@ -27,13 +30,25 @@ const DB_FILE: &str = "engram.db";
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;
-            let storage = Storage::open(dir.join(DB_FILE))?;
+            let db = dir.join(DB_FILE);
+            let backups = dir.join("backups");
+            let storage = Storage::open(&db)?;
+            // A failed backup must not keep the library from opening.
+            if let Err(e) =
+                engram_service::backups::auto(&storage, &backups, jiff::Timestamp::now())
+            {
+                eprintln!("automatic backup failed: {e}");
+            }
             app.manage(AppState {
                 app: Mutex::new(Engram::new(storage)),
                 pending: Mutex::new(None),
+                db,
+                backups,
             });
             Ok(())
         })
@@ -61,6 +76,9 @@ pub fn run() {
             commands::mistakes_queue,
             commands::stats,
             commands::set_daily_goal,
+            commands::list_backups,
+            commands::create_backup,
+            commands::restore_backup,
             commands::answer,
             commands::preview_intervals,
             commands::create_space,

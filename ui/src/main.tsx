@@ -7,6 +7,7 @@ import "./design-system/tokens.css";
 import { sampleLibrary } from "./fixtures/library";
 import { api } from "./lib/api";
 import { createMemoryBackend } from "./lib/memoryBackend";
+import { defaultUpdater } from "./lib/updates";
 
 applyTheme("system");
 
@@ -19,6 +20,6 @@ const backend = desktop ? api : createMemoryBackend(sampleLibrary);
 
 createRoot(root).render(
   <StrictMode>
-    <App backend={backend} demo={!desktop} />
+    <App backend={backend} demo={!desktop} updater={defaultUpdater()} />
   </StrictMode>,
 );

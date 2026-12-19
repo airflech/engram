@@ -253,3 +253,13 @@
 .goal > :first-child {
   flex: 1;
 }
+
+/* High contrast: the marks carry data, so keep their own colours legible. */
+@media (forced-colors: active) {
+  .heat,
+  .forecast,
+  .strata,
+  .legend {
+    forced-color-adjust: none;
+  }
+}

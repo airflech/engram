@@ -6,6 +6,7 @@ import {
   type InvokeOptions,
 } from "@tauri-apps/api/core";
 import type {
+  Backup,
   Answer,
   AnswerResult,
   AppInfo,
@@ -83,6 +84,11 @@ export const api = {
   stats: (now?: Date) => call<Stats>("stats", { dayStart: startOfDay(now) }),
   /** Answers a day to aim for; 0 turns the goal off. */
   setDailyGoal: (goal: number) => call<null>("set_daily_goal", { goal }),
+  /** Copies of the library, newest first; one is made automatically each day. */
+  listBackups: () => call<Backup[]>("list_backups"),
+  createBackup: () => call<Backup>("create_backup"),
+  /** Replace the library with a backup; the library as it was is backed up first. */
+  restoreBackup: (name: string) => call<null>("restore_backup", { name }),
   answer: (id: ExerciseId, answer: Answer, durationMs: number) =>
     call<AnswerResult>("answer", { id, answer, durationMs: Math.max(0, Math.round(durationMs)) }),
   previewIntervals: (id: ExerciseId) => call<IntervalPreview[]>("preview_intervals", { id }),

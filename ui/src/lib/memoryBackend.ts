@@ -5,6 +5,7 @@ import { goalOf, mistakes, statsOf, type LogEntry } from "./memoryStats";
 import { previewOf, readCsvText, readPackText, type ReadDeck, type ReadPack } from "./memoryPacks";
 import { EXTENSION, MAX_MEDIA_BYTES, MIME, sniffMedia } from "./media";
 import type {
+  Backup,
   Content,
   DeckId,
   DeckSummary,
@@ -209,7 +210,57 @@ export function createMemoryBackend(
     return walk(null, 0);
   };
 
+  type Snapshot = {
+    spaces: Space[];
+    decks: Deck[];
+    exercises: Stored[];
+    log: LogEntry[];
+    media: [string, string][];
+    daily: number;
+  };
+  const backups: { backup: Backup; snapshot: Snapshot }[] = [];
+  const takeBackup = (): Backup => {
+    const at = now();
+    const stamp = at.toISOString().replace(/[-:]/g, "").replace("T", "-").slice(0, 15);
+    let name = `engram-${stamp}.db`;
+    for (let n = 2; backups.some((b) => b.backup.name === name); n++)
+      name = `engram-${stamp}-${n}.db`;
+    const snapshot: Snapshot = structuredClone({
+      spaces,
+      decks,
+      exercises,
+      log,
+      media: [...media],
+      daily,
+    });
+    const backup = {
+      name,
+      createdAt: at.toISOString(),
+      bytes: JSON.stringify(snapshot).length,
+    };
+    backups.unshift({ backup, snapshot });
+    backups.splice(14);
+    return backup;
+  };
+
   return {
+    listBackups: () => resolve(backups.map((b) => b.backup)),
+    createBackup: () => run(takeBackup),
+    restoreBackup: (backupName) =>
+      run(() => {
+        const found =
+          backups.find((b) => b.backup.name === backupName) ?? fail("not_found", "нет такой копии");
+        const snap = structuredClone(found.snapshot);
+        takeBackup();
+        spaces.splice(0, spaces.length, ...snap.spaces);
+        decks.splice(0, decks.length, ...snap.decks);
+        exercises.splice(0, exercises.length, ...snap.exercises);
+        log.splice(0, log.length, ...snap.log);
+        media.clear();
+        for (const [k, v] of snap.media) media.set(k, v);
+        daily = snap.daily;
+        return null;
+      }),
     todaySummary: () =>
       run((): TodaySummary => {
         const due = queue();

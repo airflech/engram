@@ -4,6 +4,7 @@ import {
   Button,
   Dialog,
   InlineName,
+  Kbd,
   Menu,
   RadioList,
   TopicItem,
@@ -15,6 +16,8 @@ import { actionError, nameError } from "./messages";
 import { childrenOf, deletionImpact, moveTargets, subtree } from "./tree";
 import { exercisesCount, subtopicsCount, topicsCount } from "./words";
 import s from "./Sidebar.module.css";
+
+const MOD = /Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘" : "Ctrl ";
 
 type Editing =
   | { type: "new-space" }
@@ -285,11 +288,22 @@ export function Sidebar() {
             >
               Импорт
             </button>
+            <button
+              type="button"
+              className={s.add}
+              aria-current={route.name === "settings" ? "page" : undefined}
+              onClick={() => go({ name: "settings" })}
+            >
+              Настройки
+            </button>
           </div>
         )}
         {spaces.some((sp) => sp.decks.length > 0) && (
           <p className={s.legend}>Чем бледнее тема, тем больше в ней забылось.</p>
         )}
+        <p className={s.legend}>
+          <Kbd>{MOD}K</Kbd> ищет темы и команды
+        </p>
       </div>
 
       <Dialog

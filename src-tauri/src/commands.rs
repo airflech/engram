@@ -134,6 +134,18 @@ impl From<ServiceError> for CommandError {
     }
 }
 
+impl From<engram_service::backups::BackupError> for CommandError {
+    fn from(e: engram_service::backups::BackupError) -> Self {
+        use engram_service::backups::BackupError as B;
+        match e {
+            B::Storage(s) => s.into(),
+            B::NotFound(_) => Self::new(ErrorKind::NotFound, e.to_string()),
+            B::NotABackup(_) => Self::new(ErrorKind::Invalid, e.to_string()),
+            B::Io(_) => Self::new(ErrorKind::Internal, e.to_string()),
+        }
+    }
+}
+
 impl From<engram_core::pack::PackError> for CommandError {
     fn from(e: engram_core::pack::PackError) -> Self {
         Self::new(ErrorKind::BadPack, e.to_string())
@@ -152,6 +164,27 @@ pub mod ops {
 
     pub fn add_media(app: &Engram, bytes: &[u8]) -> Res<MediaInfo> {
         Ok(app.storage().add_media(bytes)?)
+    }
+
+    /// Put a backup in place of the library. A backup of the library as it
+    /// is comes first, so a restore can itself be undone.
+    pub fn restore_backup(
+        app: &mut Engram,
+        dir: &std::path::Path,
+        db: &std::path::Path,
+        name: &str,
+        now: Timestamp,
+    ) -> Res<()> {
+        use engram_service::backups;
+        backups::create(app.storage(), dir, now)?;
+        // Close the library so its file can be replaced.
+        drop(std::mem::replace(
+            app,
+            Engram::new(engram_storage::Storage::open_in_memory()?),
+        ));
+        let restored = backups::restore(dir, name, db);
+        *app = Engram::new(engram_storage::Storage::open(db)?);
+        Ok(restored?)
     }
 
     /// Answer to a request on the `media:` protocol, as status, content
@@ -353,6 +386,29 @@ mod handlers {
     #[tauri::command]
     pub fn stats(state: State<'_>, day_start: Timestamp) -> Res<Stats> {
         with(&state, |a| Ok(a.stats(day_start)?))
+    }
+
+    #[tauri::command]
+    pub fn list_backups(state: State<'_>) -> Res<Vec<engram_service::backups::Backup>> {
+        Ok(engram_service::backups::list(&state.backups)?)
+    }
+
+    #[tauri::command]
+    pub fn create_backup(state: State<'_>) -> Res<engram_service::backups::Backup> {
+        with(&state, |a| {
+            Ok(engram_service::backups::create(
+                a.storage(),
+                &state.backups,
+                Timestamp::now(),
+            )?)
+        })
+    }
+
+    #[tauri::command]
+    pub fn restore_backup(state: State<'_>, name: String) -> Res<()> {
+        with(&state, |a| {
+            ops::restore_backup(a, &state.backups, &state.db, &name, Timestamp::now())
+        })
     }
 
     #[tauri::command]
@@ -583,6 +639,26 @@ mod tests {
         (app, deck)
     }
 
+    #[test]
+    fn restores_a_backup_and_keeps_the_library_before_it() {
+        let tmp = tempfile::tempdir().unwrap();
+        let db = tmp.path().join("engram.db");
+        let dir = tmp.path().join("backups");
+        let mut app = Engram::new(Storage::open(&db).unwrap());
+        app.storage().create_space("Мед").unwrap();
+        let first = engram_service::backups::create(app.storage(), &dir, now()).unwrap();
+        app.storage().create_space("Языки").unwrap();
+        let later = now() + jiff::SignedDuration::from_hours(1);
+        ops::restore_backup(&mut app, &dir, &db, &first.name, later).unwrap();
+        assert_eq!(app.storage().list_spaces().unwrap().len(), 1);
+        // The library as it was before the restore is a backup too.
+        let all = engram_service::backups::list(&dir).unwrap();
+        assert_eq!(all.len(), 2);
+        let err = ops::restore_backup(&mut app, &dir, &db, "nope.db", later).unwrap_err();
+        assert_eq!(err.kind, ErrorKind::NotFound);
+        assert_eq!(app.storage().list_spaces().unwrap().len(), 1);
+    }
+
     fn tf() -> Exercise {
         Exercise {
             content: Content::TrueFalse {
@@ -780,6 +856,7 @@ mod tests {
             s::ImportReport::decl(&cfg),
             s::ExportTarget::decl(&cfg),
             s::Stats::decl(&cfg),
+            engram_service::backups::Backup::decl(&cfg),
             s::Goal::decl(&cfg),
             s::Maturity::decl(&cfg),
             c::ExerciseKind::decl(&cfg),
