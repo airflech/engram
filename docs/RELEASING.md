@@ -42,3 +42,13 @@ release-please поднимает версию по Conventional Commits; до 1
 ## Сайт
 
 `pages.yml` при изменениях в `site/`, `ui/` или промптах собирает сайт (`site/`) и браузерное демо (`ui` с демо-данными) и публикует их на GitHub Pages: <https://airflech.github.io/engram/>, демо — в `/demo/`. Локально: `ENGRAM_DEMO_BASE=/demo/ pnpm site`, затем `pnpm --filter site exec vite preview`.
+
+## Пересборка установщиков
+
+Если сборка одной из платформ упала, а выпуск уже создан, запустите `release.yml` вручную с тегом и платформой:
+
+```bash
+gh workflow run release.yml -f tag=v1.0.0 -f platform=macos
+```
+
+Установщики приложатся к тому же выпуску, а `latest.json` дополнится этой платформой.

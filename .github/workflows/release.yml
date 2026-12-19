@@ -3,6 +3,17 @@ name: Release
 on:
   push:
     branches: [main]
+  # Rebuild installers for a release that exists, e.g. after a failed build.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag, e.g. v1.0.0
+        required: true
+      platform:
+        description: Which installers to rebuild
+        type: choice
+        options: [all, macos, windows, linux]
+        default: all
 
 permissions:
   contents: read
@@ -10,6 +21,7 @@ permissions:
 jobs:
   release-please:
     name: Release PR
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -50,48 +62,79 @@ jobs:
             git push
           fi
 
+  # Which tag and platforms to build: a fresh release builds everything.
+  plan:
+    name: Plan
+    needs: release-please
+    if: always() && (needs.release-please.outputs.created == 'true' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.plan.outputs.tag }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - id: plan
+        env:
+          TAG: ${{ inputs.tag || needs.release-please.outputs.tag }}
+          PLATFORM: ${{ inputs.platform || 'all' }}
+        run: |
+          all='[
+            {"key":"macos","name":"macOS (universal)","os":"macos-latest","args":"--target universal-apple-darwin","targets":"aarch64-apple-darwin,x86_64-apple-darwin"},
+            {"key":"windows","name":"Windows","os":"windows-latest","args":"","targets":""},
+            {"key":"linux","name":"Linux","os":"ubuntu-22.04","args":"","targets":""}
+          ]'
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "matrix=$(jq -c --arg p "$PLATFORM" '{include: [.[] | select($p == "all" or .key == $p)]}' <<< "$all")" >> "$GITHUB_OUTPUT"
+
   build:
     name: Build ${{ matrix.name }}
-    needs: release-please
-    if: needs.release-please.outputs.created == 'true'
+    needs: plan
+    if: always() && needs.plan.result == 'success'
     permissions:
       contents: write
       id-token: write
       attestations: write
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - {
-              name: macOS (universal),
-              os: macos-latest,
-              args: --target universal-apple-darwin,
-              targets: "aarch64-apple-darwin,x86_64-apple-darwin",
-            }
-          - { name: Windows, os: windows-latest, args: "", targets: "" }
-          - { name: Linux, os: ubuntu-22.04, args: "", targets: "" }
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.plan.outputs.tag }}
       - uses: ./.github/actions/setup
         with:
           rust-targets: ${{ matrix.targets }}
-      - uses: tauri-apps/tauri-action@v1
-        id: tauri
+      # Tauri tries to sign when APPLE_CERTIFICATE is set at all, even empty,
+      # so the Apple variables are exported only when the secrets exist.
+      - name: Enable macOS code signing if configured
+        if: runner.os == 'macOS'
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # Code signing activates once these secrets are set; see docs/RELEASING.md.
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
           APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          if [ -z "$APPLE_CERTIFICATE" ]; then
+            echo "No Apple certificate: building unsigned."
+            exit 0
+          fi
+          for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+            if [ -n "${!name}" ]; then
+              delimiter="EOF_$(openssl rand -hex 8)"
+              printf '%s<<%s\n%s\n%s\n' "$name" "$delimiter" "${!name}" "$delimiter" >> "$GITHUB_ENV"
+            fi
+          done
+      - uses: tauri-apps/tauri-action@v1
+        id: tauri
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Signs updates; the app accepts only updates signed with this key.
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          tagName: ${{ needs.release-please.outputs.tag }}
+          tagName: ${{ needs.plan.outputs.tag }}
           args: ${{ matrix.args }}
       - uses: actions/attest-build-provenance@v4
         with:
