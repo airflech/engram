@@ -10,6 +10,7 @@ import { useLibrary } from "../library/library";
 import { childrenOf, findDeck, pathOf } from "../library/tree";
 import { exercisesCount } from "../library/words";
 import s from "./DeckScreen.module.css";
+import { t } from "../../i18n";
 
 type Load =
   { status: "loading" } | { status: "ready"; items: ExerciseView[] } | { status: "error" };
@@ -59,10 +60,10 @@ export function DeckScreen({ deckId }: { deckId: DeckId }) {
   if (!located) {
     return (
       <div className={s.deck}>
-        <h1 className={s.title}>Темы больше нет</h1>
-        <p className={s.lead}>Её удалили или переместили.</p>
+        <h1 className={s.title}>{t().deck.goneTitle}</h1>
+        <p className={s.lead}>{t().deck.goneLead}</p>
         <Button variant="quiet" onClick={() => go({ name: "today" })}>
-          К сегодняшним повторениям
+          {t().deck.toToday}
         </Button>
       </div>
     );
@@ -74,7 +75,7 @@ export function DeckScreen({ deckId }: { deckId: DeckId }) {
 
   return (
     <div className={s.deck}>
-      <nav aria-label="Где эта тема" className={s.crumbs}>
+      <nav aria-label={t().deck.where} className={s.crumbs}>
         <span>{space.name}</span>
         {parents.map((p) => (
           <span key={p.id}>
@@ -92,7 +93,7 @@ export function DeckScreen({ deckId }: { deckId: DeckId }) {
       <h1 className={s.title}>{deck.name}</h1>
       <div className={s.meta}>
         <span>{exercisesCount(deck.exercises)}</span>
-        {deck.due > 0 && <span>на сегодня {deck.due}</span>}
+        {deck.due > 0 && <span>{t().deck.dueToday(deck.due)}</span>}
         {deck.retention !== null && (
           <span className={s.retention}>
             <Trace retention={deck.retention} />
@@ -103,14 +104,14 @@ export function DeckScreen({ deckId }: { deckId: DeckId }) {
 
       <div className={s.actions}>
         <Button shortcut="N" onClick={add}>
-          Добавить упражнение
+          {t().deck.add}
         </Button>
         {(deck.exercises > 0 || children.length > 0) && (
           <Button
             variant="quiet"
             onClick={() => go({ name: "session", source: { type: "deck", deckId: deck.id } })}
           >
-            Повторить всю тему
+            {t().deck.reviewAll}
           </Button>
         )}
       </div>
@@ -118,7 +119,7 @@ export function DeckScreen({ deckId }: { deckId: DeckId }) {
       {children.length > 0 && (
         <section className={s.section} aria-labelledby="subtopics">
           <h2 id="subtopics" className={s.sectionTitle}>
-            Подтемы
+            {t().deck.subtopics}
           </h2>
           <ul className={s.subtopics}>
             {children.map((c) => (
@@ -139,31 +140,28 @@ export function DeckScreen({ deckId }: { deckId: DeckId }) {
 
       <section className={s.section} aria-labelledby="exercises">
         <h2 id="exercises" className={s.sectionTitle}>
-          Упражнения
+          {t().deck.exercises}
         </h2>
         {load.status === "error" && (
           <p role="alert" className={s.lead}>
-            Не удалось загрузить упражнения. Откройте тему ещё раз.
+            {t().deck.loadFailed}
           </p>
         )}
         {load.status === "ready" && items.length === 0 && (
-          <p className={s.lead}>
-            В теме пока нет упражнений. Начните с карточки или текста с пропусками: лучше несколько
-            коротких вопросов, чем один длинный.
-          </p>
+          <p className={s.lead}>{t().deck.empty}</p>
         )}
         {items.length > 0 && (
           <>
             <div className={s.filters}>
               <TextField
-                label="Найти в теме"
+                label={t().deck.search}
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 className={s.search}
               />
               {tags.length > 0 && (
-                <div className={s.tags} role="group" aria-label="Показать по тегу">
+                <div className={s.tags} role="group" aria-label={t().deck.byTag}>
                   {tags.map((t) => (
                     <button
                       key={t}
@@ -179,7 +177,7 @@ export function DeckScreen({ deckId }: { deckId: DeckId }) {
               )}
             </div>
             {shown.length === 0 ? (
-              <p className={s.lead}>Ничего не нашлось. Измените запрос или снимите тег.</p>
+              <p className={s.lead}>{t().deck.notFound}</p>
             ) : (
               <ul className={s.rows}>
                 {shown.map((e) => (

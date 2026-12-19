@@ -49,7 +49,7 @@ describe("Import", () => {
 
     expect(await screen.findByRole("heading", { name: "Клетка" })).toBeInTheDocument();
     expect(screen.getByText("Органеллы и деление")).toBeInTheDocument();
-    expect(screen.getByText("2 упражнения в 2 темы.")).toBeInTheDocument();
+    expect(screen.getByText("2 упражнения в 2 темах.")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Не войдёт 1 упражнение" })).toBeInTheDocument();
     expect(screen.getByText("1 упражнение, не войдёт 1 упражнение")).toBeInTheDocument();
     const issues = screen.getByRole("region", { name: "Не войдёт 1 упражнение" });

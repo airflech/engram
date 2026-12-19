@@ -6,6 +6,7 @@ import { pictureFiles } from "../../lib/media";
 import { MIN, nudged, spanned } from "./regions";
 import { Rows } from "./Rows";
 import s from "./Editor.module.css";
+import { t } from "../../i18n";
 
 type ImageOcclusion = Extract<Content, { kind: "image_occlusion" }>;
 
@@ -113,13 +114,11 @@ export function OcclusionEditor({ content, onChange, errors, upload }: Occlusion
             void choose(pictureFiles(e.dataTransfer)[0]);
           }}
         >
-          <p className={s.dropTitle}>Перетащите сюда рисунок или схему</p>
-          <p className={s.help}>
-            PNG, JPEG, WebP или GIF до 10 МБ. Потом отметьте части, которые нужно назвать.
-          </p>
-          {picker("Выбрать картинку")}
+          <p className={s.dropTitle}>{t().editor.drop}</p>
+          <p className={s.help}>{t().editor.dropHelp}</p>
+          {picker(t().editor.pick)}
         </div>
-        {errors.image && <p className={s.error}>Выберите картинку</p>}
+        {errors.image && <p className={s.error}>{t().editor.pickRequired}</p>}
       </div>
     );
   }
@@ -127,13 +126,10 @@ export function OcclusionEditor({ content, onChange, errors, upload }: Occlusion
   const shown = draft ? spanned(draft.from, draft.to) : null;
   return (
     <div ref={root} className={s.group}>
-      <p className={s.help}>
-        Обведите мышью часть, которую нужно назвать. Выбранную область двигают стрелки, Shift со
-        стрелками меняет размер, Delete удаляет.
-      </p>
+      <p className={s.help}>{t().editor.drawHelp}</p>
       <Occlusion
         src={mediaUrl(content.image)}
-        alt="Схема упражнения"
+        alt={t().editor.picture}
         regions={[]}
         className={s.stageFigure}
       >
@@ -152,7 +148,7 @@ export function OcclusionEditor({ content, onChange, errors, upload }: Occlusion
               type="button"
               className={s.region}
               style={regionStyle(r)}
-              aria-label={`Область ${i + 1}${r.label ? `: ${r.label}` : ""}`}
+              aria-label={t().editor.region(i + 1, r.label)}
               aria-pressed={selected === i}
               data-invalid={
                 errors[`regions[${i}]`] || errors[`regions[${i}].label`] ? "" : undefined
@@ -166,20 +162,20 @@ export function OcclusionEditor({ content, onChange, errors, upload }: Occlusion
           {shown && <span className={s.drawing} style={regionStyle(shown)} aria-hidden />}
         </div>
       </Occlusion>
-      {picker("Заменить картинку")}
+      {picker(t().editor.replace)}
 
       <fieldset className={s.group}>
-        <legend className={s.groupLabel}>Подписи</legend>
+        <legend className={s.groupLabel}>{t().editor.labels}</legend>
         <Rows
           items={regions}
           onChange={setRegions}
           blank={() => ({ x: 0.4, y: 0.45, width: 0.2, height: 0.1, label: "" })}
-          addLabel="Добавить область"
-          noun="область"
+          addLabel={t().editor.addRegion}
+          noun={t().editor.regionNoun}
           error={errors.regions}
           render={(r, update, n) => (
             <TextField
-              label={`Подпись ${n}`}
+              label={t().editor.label(n)}
               matter
               data-region={n - 1}
               value={r.label}

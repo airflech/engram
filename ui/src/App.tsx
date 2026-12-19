@@ -14,6 +14,9 @@ import { BackendProvider, useBackend, type Backend } from "./lib/backend";
 import { noUpdater, UpdatesProvider, useUpdates, type Updater } from "./lib/updates";
 import { CommandPalette } from "./features/palette/CommandPalette";
 import { commandsFor } from "./features/palette/commands";
+import { t } from "./i18n";
+import { LocaleProvider } from "./i18n/LocaleProvider";
+import type { Locale } from "./i18n";
 
 export interface AppProps {
   backend: Backend;
@@ -23,6 +26,8 @@ export interface AppProps {
   initialRoute?: Route;
   /** Where updates come from; none outside the desktop app. */
   updater?: Updater;
+  /** Interface language; the saved or system one when omitted. */
+  locale?: Locale;
 }
 
 export function App({
@@ -31,13 +36,16 @@ export function App({
   now = () => new Date(),
   initialRoute,
   updater = noUpdater,
+  locale,
 }: AppProps) {
   return (
     <UpdatesProvider updater={updater} checkOnStart={!demo}>
       <BackendProvider backend={backend}>
         <LibraryProvider>
           <NavigationProvider {...(initialRoute && { initial: initialRoute })}>
-            <Shell demo={demo} now={now} />
+            <LocaleProvider {...(locale && { initial: locale })}>
+              <Shell demo={demo} now={now} />
+            </LocaleProvider>
           </NavigationProvider>
         </LibraryProvider>
       </BackendProvider>
@@ -88,12 +96,12 @@ function Shell({ demo, now }: { demo: boolean; now: () => Date }) {
     <>
       <AppShell
         sidebar={<Sidebar />}
-        {...(demo && { notice: "Демо-данные: ядро не подключено, изменения не сохраняются" })}
+        {...(demo && { notice: t().app.demo })}
         {...(updates.state.status === "available" &&
           route.name !== "settings" && {
             update: {
-              text: `Вышла версия ${updates.state.update.version}`,
-              action: "Обновить",
+              text: t().app.newVersion(updates.state.update.version),
+              action: t().app.update,
               onAction: () => go({ name: "settings" }),
             },
           })}
@@ -138,9 +146,9 @@ function Main({ now }: { now: () => Date }) {
   const { state } = useLibrary();
   const { route } = useNavigation();
   useFocusOnNavigation(route);
-  if (state.status === "loading") return <p role="status">Открываем базу…</p>;
+  if (state.status === "loading") return <p role="status">{t().app.opening}</p>;
   if (state.status === "error") {
-    return <p role="alert">Не удалось открыть базу: {state.message}. Перезапустите приложение.</p>;
+    return <p role="alert">{t().app.failedToOpen(state.message)}</p>;
   }
   switch (route.name) {
     case "today":

@@ -4,6 +4,7 @@ import type { ChoiceOption } from "../../lib/bindings";
 import { parseCloze } from "../../lib/cloze";
 import { gradeText } from "../../lib/grade";
 import s from "./Session.module.css";
+import { t } from "../../i18n";
 
 /** Cloze text with a field in each gap; after checking, each gap shows the right answer. */
 export function ClozeQuestion({
@@ -40,7 +41,7 @@ export function ClozeQuestion({
           <Fragment key={i}>
             <input
               className={s.gap}
-              aria-label={`Пропуск ${n + 1}${seg.hint ? `, подсказка: ${seg.hint}` : ""}`}
+              aria-label={t().session.gapLabel(n + 1, seg.hint ?? "")}
               placeholder={seg.hint ?? ""}
               autoComplete="off"
               spellCheck={false}
@@ -75,7 +76,7 @@ export function OptionsQuestion({
 }) {
   return (
     <fieldset className={s.options}>
-      <legend className={s.visuallyHidden}>Варианты ответа</legend>
+      <legend className={s.visuallyHidden}>{t().session.options}</legend>
       {order.map((i, n) => {
         const o = options[i];
         if (!o) return null;
@@ -105,12 +106,10 @@ export function OptionsQuestion({
               {n + 1}
             </span>
             <Matter inline text={o.text} />
-            {state && <span className={s.mark}>{MARK[state]}</span>}
+            {state && <span className={s.mark}>{t().session.mark[state]}</span>}
           </label>
         );
       })}
     </fieldset>
   );
 }
-
-const MARK = { right: "верно", wrong: "неверно", missed: "тоже верно" } as const;

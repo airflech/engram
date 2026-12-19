@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 import s from "./Editor.module.css";
+import { t } from "../../i18n";
 
 export interface TagInputProps {
   tags: string[];
@@ -22,17 +23,17 @@ export function TagInput({ tags, onChange, suggestions = [] }: TagInputProps) {
   return (
     <div className={s.tagField}>
       <label htmlFor={id} className={s.groupLabel}>
-        Теги
+        {t().editor.tags}
       </label>
       <div className={s.tagBox}>
-        {tags.map((t) => (
-          <span key={t} className={s.chip}>
-            #{t}
+        {tags.map((tag) => (
+          <span key={tag} className={s.chip}>
+            #{tag}
             <button
               type="button"
               className={s.chipRemove}
-              aria-label={`Убрать тег ${t}`}
-              onClick={() => onChange(tags.filter((x) => x !== t))}
+              aria-label={t().editor.removeTag(tag)}
+              onClick={() => onChange(tags.filter((x) => x !== tag))}
             >
               ×
             </button>
@@ -43,7 +44,7 @@ export function TagInput({ tags, onChange, suggestions = [] }: TagInputProps) {
           className={s.tagInput}
           value={draft}
           list={`${id}-list`}
-          placeholder={tags.length ? "" : "экзамен, формулы…"}
+          placeholder={tags.length ? "" : t().editor.tagsPlaceholder}
           onChange={(e) => {
             const value = e.target.value;
             if (value.includes(",")) value.split(",").slice(0, -1).forEach(add);
@@ -67,7 +68,7 @@ export function TagInput({ tags, onChange, suggestions = [] }: TagInputProps) {
             ))}
         </datalist>
       </div>
-      <p className={s.help}>По тегам можно собрать повторение перед экзаменом из разных тем.</p>
+      <p className={s.help}>{t().editor.tagsHelp}</p>
     </div>
   );
 }

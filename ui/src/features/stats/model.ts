@@ -1,5 +1,5 @@
 import type { Stats } from "../../lib/bindings";
-import { exercisesWord, minutesWord, plural } from "../today/model";
+import { t } from "../../i18n";
 
 const DAY = 86_400_000;
 
@@ -32,45 +32,30 @@ export function weeks(activity: readonly number[], today: Date): (Cell | null)[]
   return out;
 }
 
-const answersWord = (n: number) => plural(n, "ответ", "ответа", "ответов");
-const hoursWord = (n: number) => plural(n, "час", "часа", "часов");
-export const daysInRow = (n: number) => `${n} ${plural(n, "день", "дня", "дней")} подряд`;
+export const daysInRow = (n: number) => t().today.streak(n);
 
 /** "6 часов 12 минут", "40 минут" */
-export function duration(minutes: number): string {
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  if (!h) return `${m} ${minutesWord(m)}`;
-  return m ? `${h} ${hoursWord(h)} ${m} ${minutesWord(m)}` : `${h} ${hoursWord(h)}`;
-}
+export const duration = (minutes: number): string => t().stats.duration(minutes);
 
 /** The headline: what half a year of study adds up to. */
-export function headline(stats: Stats): string {
-  if (!stats.reviews) return "Здесь появится история ваших повторений";
-  return `За полгода ${stats.reviews} ${answersWord(stats.reviews)}, ${duration(stats.minutes)} занятий`;
-}
+export const headline = (stats: Stats): string =>
+  t().stats.headline(stats.reviews, duration(stats.minutes));
 
-export function recallText(recall: number | null): string {
-  if (recall === null)
-    return "Доля вспомненного появится, когда упражнения вернутся на повторение.";
-  return `За последние 30 дней вы вспомнили ${Math.round(recall * 100)}% упражнений, вернувшихся на повторение.`;
-}
+export const recallText = (recall: number | null): string => t().stats.recall(recall);
 
 export function cellLabel(cell: Cell): string {
-  const day = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long" }).format(cell.date);
-  return cell.count ? `${day}: ${cell.count} ${answersWord(cell.count)}` : `${day}: без занятий`;
+  const day = new Intl.DateTimeFormat(t().tag, { day: "numeric", month: "long" }).format(cell.date);
+  return t().stats.cell(day, cell.count);
 }
 
 /** Forecast day names: "сегодня", "завтра", then weekday and date. */
 export function forecastDay(i: number, today: Date): string {
-  if (i === 0) return "Сегодня";
-  if (i === 1) return "Завтра";
+  if (i === 0) return t().stats.todayDay;
+  if (i === 1) return t().stats.tomorrow;
   const d = new Date(today.getTime() + i * DAY);
-  return new Intl.DateTimeFormat("ru-RU", { weekday: "short", day: "numeric" }).format(d);
+  return new Intl.DateTimeFormat(t().tag, { weekday: "short", day: "numeric" }).format(d);
 }
 
 export function forecastText(forecast: readonly number[]): string {
-  const week = forecast.slice(0, 7).reduce((a, b) => a + b, 0);
-  if (!week) return "На этой неделе повторять нечего.";
-  return `За неделю вернётся ${week} ${exercisesWord(week)}.`;
+  return t().stats.forecastText(forecast.slice(0, 7).reduce((a, b) => a + b, 0));
 }

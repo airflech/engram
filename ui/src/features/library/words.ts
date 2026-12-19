@@ -1,6 +1,5 @@
-import { plural } from "../../lib/plural";
+import { t } from "../../i18n";
 
-export const exercisesCount = (n: number) =>
-  `${n} ${plural(n, "упражнение", "упражнения", "упражнений")}`;
-export const subtopicsCount = (n: number) => `${n} ${plural(n, "подтема", "подтемы", "подтем")}`;
-export const topicsCount = (n: number) => `${n} ${plural(n, "тема", "темы", "тем")}`;
+export const exercisesCount = (n: number) => t().count.exercises(n);
+export const subtopicsCount = (n: number) => t().count.subtopics(n);
+export const topicsCount = (n: number) => t().count.topics(n);

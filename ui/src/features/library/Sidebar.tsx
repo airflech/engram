@@ -14,8 +14,9 @@ import type { DeckId, DeckSummary, ExportTarget, SpaceId, SpaceSummary } from ".
 import { useLibrary } from "./library";
 import { actionError, nameError } from "./messages";
 import { childrenOf, deletionImpact, moveTargets, subtree } from "./tree";
-import { exercisesCount, subtopicsCount, topicsCount } from "./words";
+import { exercisesCount, subtopicsCount } from "./words";
 import s from "./Sidebar.module.css";
+import { t } from "../../i18n";
 
 const MOD = /Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘" : "Ctrl ";
 
@@ -74,9 +75,9 @@ export function Sidebar() {
     try {
       const saved = await backend.exportPack(target);
       setProblem(null);
-      if (saved) setNotice(`Сохранено в файл «${saved}».`);
+      if (saved) setNotice(t().sidebar.saved(saved));
     } catch {
-      setProblem("Не удалось сохранить файл. Попробуйте ещё раз или выберите другую папку.");
+      setProblem(t().sidebar.saveFailed);
     }
   };
 
@@ -86,8 +87,8 @@ export function Sidebar() {
     editing.parentId === parentId ? (
       <li className={s.editRow}>
         <InlineName
-          label={parentId === null ? "Название новой темы" : "Название новой подтемы"}
-          placeholder={parentId === null ? "Новая тема" : "Новая подтема"}
+          label={parentId === null ? t().sidebar.newTopicName : t().sidebar.newSubtopicName}
+          placeholder={parentId === null ? t().sidebar.newTopic : t().sidebar.newSubtopic}
           depth={depth}
           onCancel={() => setEditing(null)}
           onSubmit={(name) =>
@@ -106,7 +107,7 @@ export function Sidebar() {
         {editing?.type === "rename-deck" && editing.id === deck.id ? (
           <li className={s.editRow}>
             <InlineName
-              label={`Новое название темы «${deck.name}»`}
+              label={t().sidebar.renameTopic(deck.name)}
               initial={deck.name}
               depth={deck.depth}
               onCancel={() => setEditing(null)}
@@ -123,30 +124,30 @@ export function Sidebar() {
             onSelect={() => go({ name: "deck", deckId: deck.id })}
             actions={
               <Menu
-                label={`Действия с темой «${deck.name}»`}
+                label={t().sidebar.topicActions(deck.name)}
                 items={[
                   {
-                    label: "Добавить подтему",
+                    label: t().sidebar.addSubtopic,
                     onSelect: () =>
                       setEditing({ type: "new-deck", spaceId: space.id, parentId: deck.id }),
                   },
                   {
-                    label: "Переименовать",
+                    label: t().sidebar.rename,
                     onSelect: () => setEditing({ type: "rename-deck", id: deck.id }),
                   },
                   {
-                    label: "Переместить…",
+                    label: t().sidebar.move,
                     onSelect: () => {
                       setMoveTo(deck.parentId === null ? ROOT : String(deck.parentId));
                       setPending({ type: "move-deck", space, deck });
                     },
                   },
                   {
-                    label: "Сохранить в файл…",
+                    label: t().sidebar.saveToFile,
                     onSelect: () => void exportPack({ type: "deck", id: deck.id }),
                   },
                   {
-                    label: "Удалить…",
+                    label: t().sidebar.deleteMenu,
                     danger: true,
                     onSelect: () => setPending({ type: "delete-deck", space, deck }),
                   },
@@ -169,7 +170,7 @@ export function Sidebar() {
           aria-current={route.name === "today" ? "page" : undefined}
           onClick={() => go({ name: "today" })}
         >
-          Сегодня
+          {t().sidebar.today}
         </button>
         <button
           type="button"
@@ -177,7 +178,7 @@ export function Sidebar() {
           aria-current={route.name === "stats" ? "page" : undefined}
           onClick={() => go({ name: "stats" })}
         >
-          Статистика
+          {t().sidebar.stats}
         </button>
       </div>
 
@@ -185,7 +186,7 @@ export function Sidebar() {
         <section key={space.id} className={s.space} aria-labelledby={`space-${space.id}`}>
           {editing?.type === "rename-space" && editing.id === space.id ? (
             <InlineName
-              label={`Новое название пространства «${space.name}»`}
+              label={t().sidebar.renameSpace(space.name)}
               initial={space.name}
               onCancel={() => setEditing(null)}
               onSubmit={(name) => save(() => backend.renameSpace(space.id, name), "space")}
@@ -197,27 +198,27 @@ export function Sidebar() {
               </h2>
               <Menu
                 className={s.spaceMenu}
-                label={`Действия с пространством «${space.name}»`}
+                label={t().sidebar.spaceActions(space.name)}
                 items={[
                   {
-                    label: "Добавить тему",
+                    label: t().sidebar.addTopic,
                     onSelect: () =>
                       setEditing({ type: "new-deck", spaceId: space.id, parentId: null }),
                   },
                   {
-                    label: "Переименовать",
+                    label: t().sidebar.rename,
                     onSelect: () => setEditing({ type: "rename-space", id: space.id }),
                   },
                   ...(space.decks.length > 0
                     ? [
                         {
-                          label: "Сохранить в файл…",
+                          label: t().sidebar.saveToFile,
                           onSelect: () => void exportPack({ type: "space", id: space.id }),
                         },
                       ]
                     : []),
                   {
-                    label: "Удалить…",
+                    label: t().sidebar.deleteMenu,
                     danger: true,
                     onSelect: () => setPending({ type: "delete-space", space }),
                   },
@@ -236,7 +237,7 @@ export function Sidebar() {
                 className={s.add}
                 onClick={() => setEditing({ type: "new-deck", spaceId: space.id, parentId: null })}
               >
-                Добавить первую тему
+                {t().sidebar.addFirstTopic}
               </button>
             )}
         </section>
@@ -256,8 +257,8 @@ export function Sidebar() {
       <div className={s.footer}>
         {editing?.type === "new-space" ? (
           <InlineName
-            label="Название нового пространства"
-            placeholder="Например, «Анатомия, 2 курс»"
+            label={t().sidebar.newSpaceName}
+            placeholder={t().sidebar.newSpacePlaceholder}
             onCancel={() => setEditing(null)}
             onSubmit={async (name) => {
               let id: SpaceId;
@@ -278,7 +279,7 @@ export function Sidebar() {
               className={s.add}
               onClick={() => setEditing({ type: "new-space" })}
             >
-              Новое пространство
+              {t().sidebar.newSpace}
             </button>
             <button
               type="button"
@@ -286,7 +287,7 @@ export function Sidebar() {
               aria-current={route.name === "import" ? "page" : undefined}
               onClick={() => go({ name: "import" })}
             >
-              Импорт
+              {t().sidebar.import}
             </button>
             <button
               type="button"
@@ -294,28 +295,28 @@ export function Sidebar() {
               aria-current={route.name === "settings" ? "page" : undefined}
               onClick={() => go({ name: "settings" })}
             >
-              Настройки
+              {t().sidebar.settings}
             </button>
           </div>
         )}
         {spaces.some((sp) => sp.decks.length > 0) && (
-          <p className={s.legend}>Чем бледнее тема, тем больше в ней забылось.</p>
+          <p className={s.legend}>{t().sidebar.legend}</p>
         )}
         <p className={s.legend}>
-          <Kbd>{MOD}K</Kbd> ищет темы и команды
+          <Kbd>{MOD}K</Kbd> {t().sidebar.palette}
         </p>
       </div>
 
       <Dialog
         open={pending?.type === "delete-space"}
         title={
-          pending?.type === "delete-space" ? `Удалить пространство «${pending.space.name}»?` : ""
+          pending?.type === "delete-space" ? t().sidebar.deleteSpaceTitle(pending.space.name) : ""
         }
         onClose={() => setPending(null)}
         actions={
           <>
             <Button variant="quiet" onClick={() => setPending(null)}>
-              Отмена
+              {t().common.cancel}
             </Button>
             <Button
               variant="danger"
@@ -329,24 +330,28 @@ export function Sidebar() {
                 });
               }}
             >
-              Удалить пространство
+              {t().sidebar.deleteSpace}
             </Button>
           </>
         }
       >
         {pending?.type === "delete-space" && (
-          <p>{spaceImpact(pending.space)} Это нельзя отменить.</p>
+          <p>
+            {spaceImpact(pending.space)} {t().common.cannotUndo}
+          </p>
         )}
       </Dialog>
 
       <Dialog
         open={pending?.type === "delete-deck"}
-        title={pending?.type === "delete-deck" ? `Удалить тему «${pending.deck.name}»?` : ""}
+        title={
+          pending?.type === "delete-deck" ? t().sidebar.deleteTopicTitle(pending.deck.name) : ""
+        }
         onClose={() => setPending(null)}
         actions={
           <>
             <Button variant="quiet" onClick={() => setPending(null)}>
-              Отмена
+              {t().common.cancel}
             </Button>
             <Button
               variant="danger"
@@ -363,24 +368,26 @@ export function Sidebar() {
                 });
               }}
             >
-              Удалить тему
+              {t().sidebar.deleteTopic}
             </Button>
           </>
         }
       >
         {pending?.type === "delete-deck" && (
-          <p>{deckImpact(pending.space, pending.deck.id)} Это нельзя отменить.</p>
+          <p>
+            {deckImpact(pending.space, pending.deck.id)} {t().common.cannotUndo}
+          </p>
         )}
       </Dialog>
 
       <Dialog
         open={pending?.type === "move-deck"}
-        title={pending?.type === "move-deck" ? `Переместить «${pending.deck.name}»` : ""}
+        title={pending?.type === "move-deck" ? t().sidebar.moveTitle(pending.deck.name) : ""}
         onClose={() => setPending(null)}
         actions={
           <>
             <Button variant="quiet" onClick={() => setPending(null)}>
-              Отмена
+              {t().common.cancel}
             </Button>
             <Button
               onClick={() => {
@@ -391,18 +398,18 @@ export function Sidebar() {
                 void act(() => backend.moveDeck(deck.id, parentId));
               }}
             >
-              Переместить
+              {t().sidebar.moveAction}
             </Button>
           </>
         }
       >
         {pending?.type === "move-deck" && (
           <RadioList
-            label="Куда"
+            label={t().sidebar.where}
             value={moveTo}
             onChange={setMoveTo}
             options={[
-              { value: ROOT, label: `Верхний уровень пространства «${pending.space.name}»` },
+              { value: ROOT, label: t().sidebar.topLevel(pending.space.name) },
               ...moveTargets(pending.space, pending.deck.id).map((d) => ({
                 value: String(d.id),
                 label: d.name,
@@ -418,16 +425,16 @@ export function Sidebar() {
 
 function deckImpact(space: SpaceSummary, id: DeckId): string {
   const { subdecks, exercises } = deletionImpact(space, id);
-  if (subdecks === 0 && exercises === 0) return "Тема пустая.";
+  if (subdecks === 0 && exercises === 0) return t().sidebar.emptyTopic;
   const parts = [
     subdecks > 0 && subtopicsCount(subdecks),
     exercises > 0 && exercisesCount(exercises),
-  ].filter(Boolean);
-  return `Вместе с ней удалятся ${parts.join(" и ")}${exercises > 0 ? " с историей повторений" : ""}.`;
+  ].filter((p): p is string => Boolean(p));
+  return t().sidebar.topicImpact(parts, exercises > 0);
 }
 
 function spaceImpact(space: SpaceSummary): string {
   const exercises = space.decks.reduce((n, d) => n + d.exercises, 0);
-  if (space.decks.length === 0) return "Пространство пустое.";
-  return `Вместе с ним удалятся ${topicsCount(space.decks.length)}${exercises > 0 ? ` и ${exercisesCount(exercises)} с историей повторений` : ""}.`;
+  if (space.decks.length === 0) return t().sidebar.emptySpace;
+  return t().sidebar.spaceImpact(space.decks.length, exercises);
 }

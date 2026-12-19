@@ -1,3 +1,4 @@
+import { t } from "../../i18n";
 import type { Retention } from "../../design-system/retention";
 import type { TodaySummary as CoreSummary } from "../../lib/bindings";
 
@@ -40,33 +41,22 @@ export function toTodayView(summary: CoreSummary, date: Date): TodaySummary {
   };
 }
 
-export const plural = (n: number, one: string, few: string, many: string) => {
-  const mod10 = n % 10;
-  const mod100 = n % 100;
-  if (mod10 === 1 && mod100 !== 11) return one;
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return few;
-  return many;
-};
+export { plural } from "../../lib/plural";
 
-export const exercisesWord = (n: number) => plural(n, "упражнение", "упражнения", "упражнений");
-export const minutesWord = (n: number) => plural(n, "минута", "минуты", "минут");
-/** After "около": genitive case. */
-const minutesAfterAbout = (n: number) => plural(n, "минуты", "минут", "минут");
-export const daysWord = (n: number) => plural(n, "день", "дня", "дней");
+/** The counted word alone: "упражнения" of "3 упражнения". */
+const word = (counted: string) => counted.replace(/^\S+\s/, "");
+export const exercisesWord = (n: number) => word(t().count.exercises(n));
+export const minutesWord = (n: number) => word(t().count.minutes(n));
+export const daysWord = (n: number) => word(t().count.days(n));
 
 /** "На сегодня 42 упражнения, около 18 минут" */
-export function headline(dueCount: number, minutes: number): string {
-  if (dueCount === 0) return "На сегодня всё повторено";
-  return `На сегодня ${dueCount} ${exercisesWord(dueCount)}, около ${minutes} ${minutesAfterAbout(minutes)}`;
-}
+export const headline = (dueCount: number, minutes: number): string =>
+  t().today.headline(dueCount, minutes);
 
-export function overdueText(days: number): string {
-  if (days <= 0) return "на сегодня";
-  return `просрочено на ${days} ${daysWord(days)}`;
-}
+export const overdueText = (days: number): string => t().today.overdue(days);
 
 export function formatDay(date: Date): string {
-  const s = new Intl.DateTimeFormat("ru-RU", {
+  const s = new Intl.DateTimeFormat(t().tag, {
     weekday: "long",
     day: "numeric",
     month: "long",
@@ -74,15 +64,8 @@ export function formatDay(date: Date): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-const answersWord = (n: number) => plural(n, "ответ", "ответа", "ответов");
-
 /** "12 из 20 ответов на сегодня", or the goal met. */
-export function goalText(goal: { daily: number; done: number }): string {
-  if (goal.done >= goal.daily)
-    return `Цель на сегодня выполнена: ${goal.done} ${answersWord(goal.done)}`;
-  return `${goal.done} из ${goal.daily} ${plural(goal.daily, "ответа", "ответов", "ответов")} на сегодня`;
-}
+export const goalText = (goal: { daily: number; done: number }): string =>
+  t().today.goalText(goal.done, goal.daily);
 
-export function streakText(streak: number): string {
-  return streak > 0 ? `${streak} ${daysWord(streak)} подряд` : "";
-}
+export const streakText = (streak: number): string => t().today.streak(streak);

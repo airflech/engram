@@ -28,3 +28,11 @@ if (typeof window.PointerEvent === "undefined") {
   }
   window.PointerEvent = PointerEventPolyfill as unknown as typeof PointerEvent;
 }
+
+// Tests read the Russian interface, whatever the machine's language.
+import { saveLocale, setLocale } from "../i18n";
+import { beforeEach } from "vitest";
+beforeEach(() => {
+  saveLocale("ru");
+  setLocale("ru");
+});

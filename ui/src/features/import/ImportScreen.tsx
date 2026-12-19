@@ -6,8 +6,9 @@ import { useBackend } from "../../lib/backend";
 import type { ImportPreview, ImportReport, PreviewDeck } from "../../lib/bindings";
 import { useLibrary } from "../library/library";
 import { aiPrompt } from "./aiPrompt";
-import { capitalized, exercises, leftOut, pictures, topics } from "./words";
+import { capitalized, exercises, leftOut, pictures } from "./words";
 import s from "./Import.module.css";
+import { t } from "../../i18n";
 
 const ACCEPT = ".engram,.json,.apkg,.colpkg,.csv,.tsv,.txt";
 const NEW = "new";
@@ -22,7 +23,7 @@ function readError(error: unknown): string {
   if (error instanceof ApiError && error.kind === "bad_pack") {
     return `${capitalized(error.message)}.`;
   }
-  return "Не удалось прочитать файл. Попробуйте ещё раз.";
+  return t().import.readFailed;
 }
 
 const countDecks = (ds: PreviewDeck[]): number =>
@@ -35,7 +36,7 @@ function Tree({ decks }: { decks: PreviewDeck[] }) {
         <li key={`${d.name}-${i}`}>
           <span className={s.deckName}>{d.name}</span>
           <span className={s.deckCount}>
-            {d.exercises > 0 ? exercises(d.exercises) : "без упражнений"}
+            {d.exercises > 0 ? exercises(d.exercises) : t().import.noExercises}
             {d.rejected > 0 && `, ${leftOut(d.rejected)}`}
           </span>
           {d.decks.length > 0 && <Tree decks={d.decks} />}
@@ -95,7 +96,7 @@ export function ImportScreen() {
       await navigator.clipboard.writeText(aiPrompt(topic, n));
       setCopied(true);
     } catch {
-      setProblem("Не удалось скопировать запрос. Разрешите приложению доступ к буферу обмена.");
+      setProblem(t().import.copyFailed);
     }
   };
 
@@ -113,10 +114,10 @@ export function ImportScreen() {
     } catch (error) {
       setProblem(
         error instanceof ApiError && error.kind === "duplicate"
-          ? "Пространство с таким названием уже есть: выберите его в списке или назовите новое иначе."
+          ? t().import.spaceTaken
           : error instanceof ApiError && error.kind === "not_found"
-            ? "Файл нужно прочитать заново: выберите его ещё раз."
-            : "Не удалось импортировать. Ничего не добавлено, попробуйте ещё раз.",
+            ? t().import.readAgain
+            : t().import.importFailed,
       );
       if (error instanceof ApiError && error.kind === "not_found") setStage({ name: "choose" });
     } finally {
@@ -142,26 +143,24 @@ export function ImportScreen() {
       <div className={s.page}>
         <h1 className={s.title}>
           {report.exercisesAdded > 0
-            ? `Добавлено ${exercises(report.exercisesAdded)}`
-            : "Новых упражнений нет"}
+            ? t().import.added(report.exercisesAdded)
+            : t().import.nothingNew}
         </h1>
         <ul className={s.facts}>
-          <li>В пространство «{where}».</li>
-          {report.decksCreated > 0 && <li>Новых тем: {report.decksCreated}.</li>}
-          {report.pictures > 0 && <li>Сохранено {pictures(report.pictures)}.</li>}
-          {report.duplicates > 0 && (
-            <li>Уже были в библиотеке и не добавлены повторно: {report.duplicates}.</li>
-          )}
-          {report.rejected > 0 && <li>Пропущены из-за ошибок: {report.rejected}.</li>}
+          <li>{t().import.into(where)}</li>
+          {report.decksCreated > 0 && <li>{t().import.newTopics(report.decksCreated)}</li>}
+          {report.pictures > 0 && <li>{t().import.pictures(report.pictures)}</li>}
+          {report.duplicates > 0 && <li>{t().import.duplicates(report.duplicates)}</li>}
+          {report.rejected > 0 && <li>{t().import.rejected(report.rejected)}</li>}
         </ul>
         <div className={s.actions}>
           {firstDeck && (
             <Button onClick={() => go({ name: "deck", deckId: firstDeck.id })}>
-              Открыть «{firstDeck.name}»
+              {t().import.open(firstDeck.name)}
             </Button>
           )}
           <Button variant="quiet" onClick={() => setStage({ name: "choose" })}>
-            Импортировать ещё
+            {t().import.more}
           </Button>
         </div>
       </div>
@@ -171,8 +170,8 @@ export function ImportScreen() {
   if (stage.name === "preview") {
     const { preview } = stage;
     const options = [
-      { value: NEW, label: "Новое пространство" },
-      ...spaces.map((x) => ({ value: String(x.id), label: `В «${x.name}»` })),
+      { value: NEW, label: t().import.newSpace },
+      ...spaces.map((x) => ({ value: String(x.id), label: t().import.intoSpace(x.name) })),
     ];
     const nameMissing = target === NEW && !spaceName.trim();
     return (
@@ -181,14 +180,14 @@ export function ImportScreen() {
         {preview.description && <p className={s.lead}>{preview.description}</p>}
         <p className={s.summary}>
           {preview.exercises > 0
-            ? `${exercises(preview.exercises)} в ${countDecks(preview.decks) === 1 ? "одной теме" : `${topics(countDecks(preview.decks))}`}`
-            : "Ни одно упражнение не прошло проверку"}
+            ? t().import.summary(preview.exercises, countDecks(preview.decks))
+            : t().import.noneValid}
           {preview.pictures > 0 && `, ${pictures(preview.pictures)}`}.
         </p>
 
         <section className={s.section} aria-labelledby="import-topics">
           <h2 id="import-topics" className={s.sectionTitle}>
-            Темы
+            {t().import.topics}
           </h2>
           <Tree decks={preview.decks} />
         </section>
@@ -196,12 +195,9 @@ export function ImportScreen() {
         {preview.issues.length > 0 && (
           <section className={s.section} aria-labelledby="import-issues">
             <h2 id="import-issues" className={s.sectionTitle}>
-              {preview.rejected > 0 ? capitalized(leftOut(preview.rejected)) : "Замечания"}
+              {preview.rejected > 0 ? capitalized(leftOut(preview.rejected)) : t().import.remarks}
             </h2>
-            <p className={s.note}>
-              Остальное импортируется. Чтобы добавить и эти, исправьте их в файле и импортируйте его
-              ещё раз: то, что уже добавлено, не повторится.
-            </p>
+            <p className={s.note}>{t().import.rest}</p>
             <ul className={s.issues}>
               {preview.issues.map((issue, i) => (
                 <li key={i}>
@@ -219,28 +215,24 @@ export function ImportScreen() {
         {preview.exercises > 0 && (
           <section className={s.section} aria-labelledby="import-target">
             <h2 id="import-target" className={s.sectionTitle}>
-              Куда добавить
+              {t().import.whereTo}
             </h2>
             <div className={s.target}>
               <RadioList
-                label="Пространство"
+                label={t().import.space}
                 options={options}
                 value={target}
                 onChange={setTarget}
               />
               {target === NEW && (
                 <TextField
-                  label="Название пространства"
+                  label={t().import.spaceName}
                   value={spaceName}
                   onChange={(e) => setSpaceName(e.target.value)}
-                  error={nameMissing ? "Назовите пространство" : undefined}
+                  error={nameMissing ? t().import.nameSpace : undefined}
                 />
               )}
-              {target !== NEW && (
-                <p className={s.note}>
-                  Темы с такими же названиями объединятся, остальные появятся рядом.
-                </p>
-              )}
+              {target !== NEW && <p className={s.note}>{t().import.merge}</p>}
             </div>
           </section>
         )}
@@ -249,11 +241,11 @@ export function ImportScreen() {
         <div className={s.actions}>
           {preview.exercises > 0 && (
             <Button disabled={busy || nameMissing} onClick={() => void confirm()}>
-              {busy ? "Импортируем…" : `Импортировать ${exercises(preview.exercises)}`}
+              {busy ? t().import.importing : t().import.importN(preview.exercises)}
             </Button>
           )}
           <Button variant="quiet" onClick={() => setStage({ name: "choose" })}>
-            Выбрать другой
+            {t().import.pickOther}
           </Button>
         </div>
       </div>
@@ -262,15 +254,12 @@ export function ImportScreen() {
 
   return (
     <div className={s.page}>
-      <h1 className={s.title}>Импорт упражнений</h1>
-      <p className={s.lead}>
-        Из файла или из ответа нейросети. Перед добавлением покажем, что внутри и что не прошло
-        проверку.
-      </p>
+      <h1 className={s.title}>{t().import.title}</h1>
+      <p className={s.lead}>{t().import.lead}</p>
 
       <section className={s.section} aria-labelledby="import-file">
         <h2 id="import-file" className={s.sectionTitle}>
-          Из файла
+          {t().import.fromFile}
         </h2>
         <div
           className={s.drop}
@@ -293,28 +282,28 @@ export function ImportScreen() {
                 e.target.value = "";
               }}
             />
-            Выбрать файл
+            {t().import.pickFile}
           </label>
-          <span className={s.dropHint}>или перетащите его сюда</span>
+          <span className={s.dropHint}>{t().import.orDrop}</span>
           <ul className={s.formats}>
-            <li>Пакет engram — .engram или .json</li>
-            <li>Колода Anki — .apkg</li>
-            <li>Таблица карточек — .csv: вопрос, ответ и, если нужно, теги</li>
+            <li>{t().import.formatEngram}</li>
+            <li>{t().import.formatAnki}</li>
+            <li>{t().import.formatCsv}</li>
           </ul>
         </div>
       </section>
 
       <section className={s.section} aria-labelledby="import-ai">
         <h2 id="import-ai" className={s.sectionTitle}>
-          С помощью нейросети
+          {t().import.withAi}
         </h2>
         <ol className={s.steps}>
           <li>
-            <p>Скопируйте запрос и отправьте его в любой чат с нейросетью вместе с конспектом.</p>
+            <p>{t().import.aiLead}</p>
             <div className={s.promptFields}>
               <TextField
-                label="Тема"
-                placeholder="Например, «Цикл Кребса»"
+                label={t().import.topic}
+                placeholder={t().import.topicPlaceholder}
                 value={topic}
                 onChange={(e) => {
                   setTopic(e.target.value);
@@ -322,7 +311,7 @@ export function ImportScreen() {
                 }}
               />
               <TextField
-                label="Упражнений"
+                label={t().import.count}
                 type="number"
                 min={1}
                 max={200}
@@ -335,13 +324,13 @@ export function ImportScreen() {
               />
             </div>
             <Button variant="graphite" onClick={() => void copyPrompt()}>
-              {copied ? "Запрос скопирован" : "Скопировать запрос"}
+              {copied ? t().import.copied : t().import.copy}
             </Button>
           </li>
           <li>
-            <p>Вставьте сюда ответ целиком — лишний текст вокруг JSON не помешает.</p>
+            <p>{t().import.pasteLead}</p>
             <TextArea
-              label="Ответ нейросети"
+              label={t().import.aiAnswer}
               matter
               rows={5}
               value={pasted}
@@ -351,13 +340,13 @@ export function ImportScreen() {
               disabled={busy || !pasted.trim()}
               onClick={() => void read(() => backend.readImportText(pasted))}
             >
-              Проверить
+              {t().common.check}
             </Button>
           </li>
         </ol>
       </section>
       {alert}
-      {busy && <p role="status">Читаем…</p>}
+      {busy && <p role="status">{t().import.reading}</p>}
     </div>
   );
 }

@@ -1,16 +1,9 @@
 import { Button, Progress } from "../../design-system/components";
 import { useShortcut } from "../../lib/useShortcut";
 import { Trace } from "../../design-system/components";
-import {
-  exercisesWord,
-  formatDay,
-  goalText,
-  headline,
-  overdueText,
-  streakText,
-  type TodaySummary,
-} from "./model";
+import { formatDay, goalText, headline, overdueText, streakText, type TodaySummary } from "./model";
 import s from "./TodayScreen.module.css";
+import { t } from "../../i18n";
 
 export interface TodayScreenProps {
   today: TodaySummary;
@@ -28,15 +21,13 @@ export function TodayScreen({ today, onStart, onMistakes }: TodayScreenProps) {
       <p className={s.date}>{formatDay(today.date)}</p>
       <h1 className={s.headline}>{headline(today.dueCount, today.minutes)}</h1>
       {nothingDue ? (
-        <p className={s.note}>
-          Следующие упражнения появятся завтра. Можно добавить новый материал.
-        </p>
+        <p className={s.note}>{t().today.nothingDue}</p>
       ) : (
         <>
           <Button className={s.start} shortcut="Enter" onClick={onStart} disabled={!onStart}>
-            Начать повторение
+            {t().today.start}
           </Button>
-          <p className={s.note}>Сначала то, что вот-вот забудется. Темы перемешаны.</p>
+          <p className={s.note}>{t().today.order}</p>
         </>
       )}
 
@@ -44,7 +35,7 @@ export function TodayScreen({ today, onStart, onMistakes }: TodayScreenProps) {
         <div className={s.goal}>
           {goal.daily > 0 && (
             <>
-              <Progress value={goal.done} max={goal.daily} label="Цель на день" />
+              <Progress value={goal.done} max={goal.daily} label={t().today.goal} />
               <p className={s.goalText}>{goalText(goal)}</p>
             </>
           )}
@@ -55,19 +46,16 @@ export function TodayScreen({ today, onStart, onMistakes }: TodayScreenProps) {
       {today.mistakes > 0 && (
         <section className={s.mistakes} aria-labelledby="mistakes-title">
           <h2 id="mistakes-title" className={s.sectionTitle}>
-            Работа над ошибками
+            {t().today.mistakes}
           </h2>
-          <p className={s.lead}>
-            За неделю забылось и ещё не вспомнилось {today.mistakes} {exercisesWord(today.mistakes)}
-            . Их можно разобрать отдельно, не дожидаясь срока.
-          </p>
+          <p className={s.lead}>{t().today.mistakesText(today.mistakes)}</p>
           <Button
             variant="quiet"
             className={s.mistakesButton}
             onClick={onMistakes}
             disabled={!onMistakes}
           >
-            Разобрать ошибки
+            {t().today.fixMistakes}
           </Button>
         </section>
       )}
@@ -75,15 +63,15 @@ export function TodayScreen({ today, onStart, onMistakes }: TodayScreenProps) {
       {today.fading.length > 0 && (
         <section className={s.fading} aria-labelledby="fading-title">
           <h2 id="fading-title" className={s.sectionTitle}>
-            Бледнеет быстрее всего
+            {t().today.fading}
           </h2>
-          <p className={s.lead}>Эти упражнения вы вспомните с вероятностью меньше 70%.</p>
+          <p className={s.lead}>{t().today.fadingLead}</p>
           <ul className={s.rows}>
             {today.fading.map((e) => (
               <li key={e.id} className={s.row}>
                 <div>
                   <p className={s.prompt}>{e.prompt}</p>
-                  <p className={s.path}>{e.path.join(" › ")}</p>
+                  <p className={s.path}>{e.path.join(t().common.path)}</p>
                 </div>
                 <Trace retention={e.retention} />
                 <p className={s.when}>{overdueText(e.overdueDays)}</p>
@@ -108,17 +96,14 @@ export function TodayEmpty({ date, onCreate, onImport }: TodayEmptyProps) {
   return (
     <div className={s.today}>
       <p className={s.date}>{formatDay(date)}</p>
-      <h1 className={s.headline}>Начните с материала, который нужно запомнить</h1>
-      <p className={s.lead}>
-        Создайте тему и добавьте упражнения или импортируйте готовый пакет, например сгенерированный
-        ИИ по вашему конспекту.
-      </p>
+      <h1 className={s.headline}>{t().today.emptyTitle}</h1>
+      <p className={s.lead}>{t().today.emptyLead}</p>
       <div className={s.actions}>
         <Button onClick={onCreate} disabled={!onCreate}>
-          Создать тему
+          {t().today.createTopic}
         </Button>
         <Button variant="quiet" onClick={onImport} disabled={!onImport}>
-          Импортировать пакет
+          {t().today.importPack}
         </Button>
       </div>
     </div>
