@@ -45,7 +45,7 @@ export const en: Messages = {
     cannotUndo: "This can’t be undone.",
   },
   app: {
-    demo: "Demo data: the core isn’t connected, changes aren’t saved",
+    demo: "Demo with sample material: changes aren’t saved",
     opening: "Opening the library…",
     failedToOpen: (message: string) => `Couldn’t open the library: ${message}. Restart the app.`,
     skip: "Skip to content",

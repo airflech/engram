@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>engram — тренажёр памяти для любого предмета</title>
+    <meta
+      name="description"
+      content="Бесплатное приложение для macOS, Windows и Linux: интервальные повторения по FSRS, десять типов упражнений, импорт из Anki и упражнения, созданные ИИ."
+    />
+    <link vite-ignore rel="alternate" hreflang="en" href="./en/" />
+    <link rel="icon" href="./favicon.png" />
+    <script type="module" src="./src/main.ts"></script>
+  </head>
+  <body>
+    <header class="bar">
+      <a class="brand" href="./">engram</a>
+      <nav class="bar-links" aria-label="Ссылки">
+        <a href="./en/" hreflang="en" lang="en">English</a>
+        <a href="https://github.com/airflech/engram">GitHub</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero" aria-labelledby="title">
+        <h1 id="title" class="headline" data-fade>То, что вы выучили, останется с вами</h1>
+        <div class="recall">
+          <button type="button" class="review" data-review>Повторить</button>
+          <p class="recall-text">
+            <span data-recall data-label="Вспомните с вероятностью {p}"
+              >Вспомните с вероятностью 100%</span
+            >. Заголовок забывается, как всё выученное. Повторите его, и след продержится дольше.
+          </p>
+          <ol
+            class="holds"
+            data-history
+            aria-label="Сколько держится след после каждого повторения"
+          ></ol>
+        </div>
+        <p class="lead">
+          engram — тренажёр памяти для любого учебного материала. Вы записываете упражнения, а
+          приложение возвращает каждое ровно тогда, когда вы начинаете его забывать.
+        </p>
+        <div class="actions">
+          <a
+            class="button primary"
+            href="https://github.com/airflech/engram/releases/latest"
+            data-primary
+            data-mac="Скачать для macOS"
+            data-windows="Скачать для Windows"
+            data-linux="Скачать для Linux"
+            >Скачать</a
+          >
+          <a class="button" href="./demo/?lang=ru">Открыть демо</a>
+          <a class="quiet" href="#download">Другие системы</a>
+        </div>
+        <p class="fineprint" data-version data-label="Версия {v}. Бесплатно, с открытым кодом.">
+          Бесплатно, с открытым кодом.
+        </p>
+      </section>
+
+      <section class="demo" aria-labelledby="demo-title">
+        <h2 id="demo-title">Попробуйте, не устанавливая</h2>
+        <p class="note">Это настоящее приложение на примерах. В браузере ничего не сохраняется.</p>
+        <div class="window">
+          <iframe vite-ignore src="./demo/?lang=ru" title="Демо engram" loading="lazy"></iframe>
+        </div>
+        <a class="button only-narrow" href="./demo/?lang=ru">Открыть демо</a>
+      </section>
+
+      <section class="features" aria-labelledby="features-title">
+        <h2 id="features-title">Что умеет</h2>
+        <dl>
+          <dt>Десять типов упражнений</dt>
+          <dd>
+            Карточки, пропуски в тексте, выбор, ввод ответа, порядок, пары, группы, подписи на
+            схемах и объяснение своими словами. С формулами, Markdown и картинками.
+          </dd>
+          <dt>Повторения по FSRS</dt>
+          <dd>
+            Современный алгоритм оценивает, насколько вы помните каждое упражнение, и возвращает
+            его, когда вероятность вспомнить опускается до 90%.
+          </dd>
+          <dt>Темы любой вложенности</dt>
+          <dd>
+            Курсы, предметы и подтемы, теги и поиск. Перед экзаменом можно повторить тему целиком, а
+            потом разобрать ошибки.
+          </dd>
+          <dt>Видно, что забывается</dt>
+          <dd>
+            Чем бледнее название темы, тем больше в ней забылось. Статистика показывает серию
+            занятий, прогноз повторений и насколько прочно запомнен материал.
+          </dd>
+          <dt>Импорт из Anki и таблиц</dt>
+          <dd>Колоды .apkg, CSV и пакеты engram с картинками. Перед импортом видно, что войдёт.</dd>
+          <dt>Ваши данные у вас</dt>
+          <dd>
+            Без аккаунта и интернета. Всё хранится в файле на вашем компьютере, а копия библиотеки
+            сохраняется каждый день.
+          </dd>
+        </dl>
+      </section>
+
+      <section class="ai" aria-labelledby="ai-title">
+        <div>
+          <h2 id="ai-title">Упражнения из конспекта за минуту</h2>
+          <p>
+            В engram есть готовый промпт для ChatGPT, Claude и других моделей. Вставьте тему и
+            конспект, а ответ импортируйте: получатся упражнения разных типов, разложенные по темам.
+          </p>
+          <p>
+            <a href="https://github.com/airflech/engram/blob/main/docs/ai-prompt.md">Промпт</a> и
+            <a href="https://github.com/airflech/engram/blob/main/docs/import.md">формат пакета</a>
+            открыты: их можно использовать и в своих инструментах.
+          </p>
+        </div>
+        <pre class="code" aria-label="Пример упражнения в пакете"><code>{
+  "kind": "cloze",
+  "text": "Цикл Кребса идёт в {{c1::матриксе митохондрий}}.",
+  "explanation": "За оборот — 3 NADH и 1 FADH₂.",
+  "tags": ["экзамен"]
+}</code></pre>
+      </section>
+
+      <section class="download" id="download" aria-labelledby="download-title">
+        <h2 id="download-title">Скачать</h2>
+        <table
+          class="files"
+          data-downloads
+          data-mac="macOS 11+, Intel и Apple Silicon"
+          data-windows="Windows 10+"
+          data-linux="Linux"
+        >
+          <thead>
+            <tr>
+              <th scope="col">Система</th>
+              <th scope="col">Файл</th>
+              <th scope="col">Размер</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>macOS 11+, Windows 10+, Linux</td>
+              <td colspan="2">
+                <a href="https://github.com/airflech/engram/releases/latest">Страница выпусков</a>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="note" data-soon hidden>
+          Первый выпуск скоро появится на
+          <a href="https://github.com/airflech/engram/releases">странице выпусков</a>. А пока engram
+          можно попробовать в демо выше или собрать из исходников.
+        </p>
+        <p class="note" data-no-release hidden>
+          Не удалось получить список файлов. Все установщики есть на
+          <a href="https://github.com/airflech/engram/releases">странице выпусков</a>.
+        </p>
+        <p class="note">
+          Установщики пока не подписаны сертификатами Apple и Microsoft, поэтому при первом запуске
+          система попросит подтверждение. Как это сделать за пару кликов, написано в
+          <a href="https://github.com/airflech/engram/blob/main/docs/guide.md#установка"
+            >руководстве</a
+          >. Обновления приложение ставит само и проверяет их подпись.
+        </p>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <p>
+        engram — открытый проект под лицензией MIT.
+        <a href="https://github.com/airflech/engram/blob/main/docs/guide.md">Руководство</a>,
+        <a href="https://github.com/airflech/engram/issues">сообщить о проблеме</a>.
+      </p>
+    </footer>
+  </body>
+</html>

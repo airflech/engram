@@ -7,6 +7,8 @@ const host = process.env.TAURI_DEV_HOST;
 
 export default defineConfig({
   plugins: [react()],
+  // The website serves this app as a browser demo under a subpath, e.g. /engram/demo/.
+  base: process.env.ENGRAM_DEMO_BASE ?? "/",
   clearScreen: false,
   server: {
     port: 1420,

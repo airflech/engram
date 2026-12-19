@@ -33,7 +33,7 @@ describe("App", () => {
 
   it("marks demo data", async () => {
     render(<App backend={createMemoryBackend()} demo now={NOW} />);
-    expect(await screen.findByRole("note")).toHaveTextContent("ядро не подключено");
+    expect(await screen.findByRole("note")).toHaveTextContent("изменения не сохраняются");
   });
 
   it("uses the real clock by default", async () => {

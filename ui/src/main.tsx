@@ -8,6 +8,8 @@ import { sampleLibrary } from "./fixtures/library";
 import { api } from "./lib/api";
 import { createMemoryBackend } from "./lib/memoryBackend";
 import { defaultUpdater } from "./lib/updates";
+import { sampleLibraryEn } from "./fixtures/library.en";
+import { LOCALES, preferredLocale } from "./i18n";
 
 applyTheme("system");
 
@@ -16,10 +18,16 @@ if (!root) throw new Error("#root element is missing from index.html");
 
 // In the desktop app the core answers; in a plain browser (UI development) demo data does.
 const desktop = isTauri();
-const backend = desktop ? api : createMemoryBackend(sampleLibrary);
+// The website opens the demo with ?lang=en or ?lang=ru to match its page.
+const asked = new URLSearchParams(location.search).get("lang");
+const pageLocale = LOCALES.find((l) => l.value === asked)?.value;
+const locale = desktop ? undefined : pageLocale;
+const backend = desktop
+  ? api
+  : createMemoryBackend((locale ?? preferredLocale()) === "en" ? sampleLibraryEn : sampleLibrary);
 
 createRoot(root).render(
   <StrictMode>
-    <App backend={backend} demo={!desktop} updater={defaultUpdater()} />
+    <App backend={backend} demo={!desktop} updater={defaultUpdater()} {...(locale && { locale })} />
   </StrictMode>,
 );

@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>engram — a memory trainer for any subject</title>
+    <meta
+      name="description"
+      content="A free app for macOS, Windows and Linux: FSRS spaced repetition, ten exercise types, Anki import and exercises written by AI."
+    />
+    <link vite-ignore rel="alternate" hreflang="ru" href="../" />
+    <link rel="icon" href="../favicon.png" />
+    <script type="module" src="../src/main.ts"></script>
+  </head>
+  <body>
+    <header class="bar">
+      <a class="brand" href="./">engram</a>
+      <nav class="bar-links" aria-label="Links">
+        <a href="../" hreflang="ru" lang="ru">Русский</a>
+        <a href="https://github.com/airflech/engram">GitHub</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero" aria-labelledby="title">
+        <h1 id="title" class="headline" data-fade>What you learn stays with you</h1>
+        <div class="recall">
+          <button type="button" class="review" data-review>Review</button>
+          <p class="recall-text">
+            <span data-recall data-label="{p} chance you recall it">100% chance you recall it</span
+            >. This headline fades like anything you learn. Review it and the trace lasts longer.
+          </p>
+          <ol
+            class="holds"
+            data-history
+            aria-label="How long the trace holds after each review"
+          ></ol>
+        </div>
+        <p class="lead">
+          engram is a memory trainer for any study material. You write exercises, and the app brings
+          each one back right when you start to forget it.
+        </p>
+        <div class="actions">
+          <a
+            class="button primary"
+            href="https://github.com/airflech/engram/releases/latest"
+            data-primary
+            data-mac="Download for macOS"
+            data-windows="Download for Windows"
+            data-linux="Download for Linux"
+            >Download</a
+          >
+          <a class="button" href="../demo/?lang=en">Open the demo</a>
+          <a class="quiet" href="#download">Other systems</a>
+        </div>
+        <p class="fineprint" data-version data-label="Version {v}. Free and open source.">
+          Free and open source.
+        </p>
+      </section>
+
+      <section class="demo" aria-labelledby="demo-title">
+        <h2 id="demo-title">Try it without installing</h2>
+        <p class="note">
+          This is the real app with sample material. Nothing is saved in the browser.
+        </p>
+        <div class="window">
+          <iframe vite-ignore src="../demo/?lang=en" title="engram demo" loading="lazy"></iframe>
+        </div>
+        <a class="button only-narrow" href="../demo/?lang=en">Open the demo</a>
+      </section>
+
+      <section class="features" aria-labelledby="features-title">
+        <h2 id="features-title">What it does</h2>
+        <dl>
+          <dt>Ten exercise types</dt>
+          <dd>
+            Flashcards, cloze, multiple choice, typed answers, ordering, pairs, groups, labels on
+            diagrams and explaining in your own words. With formulas, Markdown and pictures.
+          </dd>
+          <dt>Reviews scheduled by FSRS</dt>
+          <dd>
+            A modern algorithm estimates how well you remember each exercise and brings it back when
+            your chance of recalling it drops to 90%.
+          </dd>
+          <dt>Topics nested to any depth</dt>
+          <dd>
+            Courses, subjects and subtopics, tags and search. Before an exam, review a whole topic,
+            then work on your mistakes.
+          </dd>
+          <dt>See what is fading</dt>
+          <dd>
+            The paler a topic's name, the more of it you have forgotten. Statistics show your
+            streak, upcoming reviews and how firmly the material is learned.
+          </dd>
+          <dt>Import from Anki and tables</dt>
+          <dd>.apkg decks, CSV and engram packs with pictures. You see what goes in first.</dd>
+          <dt>Your data stays yours</dt>
+          <dd>
+            No account, no internet needed. Everything lives in a file on your computer, and the
+            library is backed up every day.
+          </dd>
+        </dl>
+      </section>
+
+      <section class="ai" aria-labelledby="ai-title">
+        <div>
+          <h2 id="ai-title">Exercises from your notes in a minute</h2>
+          <p>
+            engram comes with a ready prompt for ChatGPT, Claude and other models. Add your topic
+            and notes, import the answer, and you get exercises of different types sorted into
+            topics.
+          </p>
+          <p>
+            The
+            <a href="https://github.com/airflech/engram/blob/main/docs/ai-prompt.en.md">prompt</a>
+            and the
+            <a href="https://github.com/airflech/engram/blob/main/docs/import.md">pack format</a>
+            are open, so you can use them in your own tools too.
+          </p>
+        </div>
+        <pre class="code" aria-label="An exercise in a pack"><code>{
+  "kind": "cloze",
+  "text": "The Krebs cycle runs in the {{c1::mitochondrial matrix}}.",
+  "explanation": "Each turn yields 3 NADH and 1 FADH₂.",
+  "tags": ["exam"]
+}</code></pre>
+      </section>
+
+      <section class="download" id="download" aria-labelledby="download-title">
+        <h2 id="download-title">Download</h2>
+        <table
+          class="files"
+          data-downloads
+          data-mac="macOS 11+, Intel and Apple Silicon"
+          data-windows="Windows 10+"
+          data-linux="Linux"
+        >
+          <thead>
+            <tr>
+              <th scope="col">System</th>
+              <th scope="col">File</th>
+              <th scope="col">Size</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>macOS 11+, Windows 10+, Linux</td>
+              <td colspan="2">
+                <a href="https://github.com/airflech/engram/releases/latest">Releases page</a>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="note" data-soon hidden>
+          The first release is coming soon to the
+          <a href="https://github.com/airflech/engram/releases">releases page</a>. Meanwhile, try
+          engram in the demo above or build it from source.
+        </p>
+        <p class="note" data-no-release hidden>
+          Couldn’t load the file list. Every installer is on the
+          <a href="https://github.com/airflech/engram/releases">releases page</a>.
+        </p>
+        <p class="note">
+          The installers aren’t signed with Apple and Microsoft certificates yet, so on first launch
+          your system asks you to confirm. The
+          <a href="https://github.com/airflech/engram/blob/main/docs/guide.en.md#installing"
+            >guide</a
+          >
+          shows how in a couple of clicks. The app installs updates itself and checks their
+          signature.
+        </p>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <p>
+        engram is an open project under the MIT license.
+        <a href="https://github.com/airflech/engram/blob/main/docs/guide.en.md">Guide</a>,
+        <a href="https://github.com/airflech/engram/issues">report a problem</a>.
+      </p>
+    </footer>
+  </body>
+</html>
