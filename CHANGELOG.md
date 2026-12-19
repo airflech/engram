@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.1](https://github.com/airflech/engram/compare/v1.0.0...v1.0.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* **release:** build macOS unsigned when no Apple certificate is set ([#15](https://github.com/airflech/engram/issues/15)) ([909125d](https://github.com/airflech/engram/commit/909125d70632864f3652b240ebed16486ef03510))
+
 ## [1.0.0](https://github.com/airflech/engram/compare/v0.1.0...v1.0.0) (2026-12-19)
 
 
