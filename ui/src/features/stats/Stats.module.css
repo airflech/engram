@@ -1,0 +1,255 @@
+.stats {
+  max-width: 880px;
+}
+
+.headline {
+  max-width: 22ch;
+  font-size: var(--text-2xl);
+  line-height: 1.15;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.lead {
+  margin-top: var(--space-4);
+  max-width: var(--measure);
+  color: var(--color-muted);
+}
+
+.section {
+  margin-top: 56px;
+}
+
+.title {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.note {
+  margin-top: var(--space-1);
+  max-width: var(--measure);
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+.action {
+  margin-top: var(--space-4);
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Activity: ink left on paper, one mark a day, weeks as columns. */
+.heatScroll {
+  --cell: 16px;
+  --gap: 4px;
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: start;
+  column-gap: var(--space-2);
+  margin-top: var(--space-5);
+  overflow-x: auto;
+  padding-bottom: var(--space-2);
+}
+
+.weekdays {
+  display: grid;
+  grid-row: 2;
+  grid-template-rows: repeat(7, var(--cell));
+  gap: var(--gap);
+  font-size: var(--text-xs);
+  line-height: var(--cell);
+  color: var(--color-muted);
+}
+
+.months {
+  grid-column: 2;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: var(--cell);
+  gap: var(--gap);
+  height: 18px;
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+  white-space: nowrap;
+}
+
+.heat {
+  grid-column: 2;
+  display: grid;
+  grid-template-rows: repeat(7, var(--cell));
+  grid-auto-flow: column;
+  grid-auto-columns: var(--cell);
+  gap: var(--gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cell {
+  position: relative;
+  border-radius: 50%;
+  background: var(--color-rule);
+}
+
+.cell[data-empty] {
+  background: none;
+}
+
+.cell[data-level="0"] {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--color-rule);
+}
+
+.cell[data-level="1"] {
+  background: var(--color-ink-trace);
+}
+
+.cell[data-level="2"] {
+  background: color-mix(in oklab, var(--color-ink-trace), var(--color-ink) 40%);
+}
+
+.cell[data-level="3"] {
+  background: color-mix(in oklab, var(--color-ink-trace), var(--color-ink) 70%);
+}
+
+.cell[data-level="4"] {
+  background: var(--color-ink);
+}
+
+/* Forecast: how high the work piles up each day. */
+.forecast {
+  display: grid;
+  grid-template-columns: repeat(14, minmax(0, 1fr));
+  gap: var(--space-2);
+  height: 160px;
+  margin: var(--space-5) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.day {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  align-items: end;
+  justify-items: center;
+  min-width: 0;
+}
+
+.count {
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-muted);
+}
+
+.bar {
+  align-self: end;
+  width: 100%;
+  min-height: 2px;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  background: var(--color-ink-trace);
+}
+
+.day:first-child .bar {
+  background: var(--color-ink);
+}
+
+.bar[data-zero] {
+  background: var(--color-rule);
+}
+
+.dayName {
+  margin-top: var(--space-2);
+  max-width: 100%;
+  overflow: hidden;
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Maturity: layers from firm to fresh. */
+.strata {
+  display: flex;
+  gap: 2px;
+  height: 14px;
+  margin-top: var(--space-4);
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+}
+
+.strata > span {
+  flex-basis: 0;
+  min-width: 4px;
+}
+
+[data-kind="mature"] {
+  --swatch: var(--color-ink);
+}
+
+[data-kind="young"] {
+  --swatch: color-mix(in oklab, var(--color-ink-trace), var(--color-ink) 45%);
+}
+
+[data-kind="learning"] {
+  --swatch: var(--color-ink-trace);
+}
+
+[data-kind="new"] {
+  --swatch: var(--color-rule);
+}
+
+.strata > span {
+  background: var(--swatch);
+}
+
+.legend {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--space-2) var(--space-5);
+  margin: var(--space-4) 0 0;
+  font-size: var(--text-sm);
+}
+
+.legend > div {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.legend > div::before {
+  content: "";
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--swatch);
+}
+
+.legend dt {
+  color: var(--color-muted);
+}
+
+.legend dd {
+  margin: 0 0 0 auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.goal {
+  display: flex;
+  align-items: end;
+  gap: var(--space-3);
+  max-width: 420px;
+  margin-top: var(--space-4);
+}
+
+.goal > :first-child {
+  flex: 1;
+}

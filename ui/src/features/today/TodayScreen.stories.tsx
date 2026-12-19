@@ -13,7 +13,7 @@ const now = () => new Date(2026, 11, 18, 9);
 
 export const WithWork: Story = {
   name: "Есть что повторить",
-  render: () => <TodayScreen today={sampleToday} onStart={() => {}} />,
+  render: () => <TodayScreen today={sampleToday} onStart={() => {}} onMistakes={() => {}} />,
 };
 
 export const AllDone: Story = {

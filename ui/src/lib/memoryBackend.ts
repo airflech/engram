@@ -1,6 +1,7 @@
 import { ApiError } from "./api";
 import type { Backend } from "./backend";
 import { grade, ratingFor } from "./grade";
+import { goalOf, mistakes, statsOf, type LogEntry } from "./memoryStats";
 import { previewOf, readCsvText, readPackText, type ReadDeck, type ReadPack } from "./memoryPacks";
 import { EXTENSION, MAX_MEDIA_BYTES, MIME, sniffMedia } from "./media";
 import type {
@@ -44,6 +45,8 @@ export interface MemorySeed {
   exercises?: Omit<Stored, "reviewed" | "createdAt">[];
   /** Pictures by name, as URLs the page can load. */
   media?: Record<string, string>;
+  /** Answers given before, oldest first. */
+  log?: { exerciseId: ExerciseId; at: string; rating: Rating; durationMs?: number }[];
 }
 
 async function sha256(bytes: Uint8Array): Promise<string> {
@@ -120,6 +123,31 @@ export function createMemoryBackend(
     ) + 1;
 
   let pending: ReadPack | null = null;
+  let daily = 20;
+  const log: LogEntry[] = (seed.log ?? []).map((l) => ({
+    exerciseId: l.exerciseId,
+    at: new Date(l.at),
+    rating: l.rating,
+    durationMs: l.durationMs ?? 20_000,
+  }));
+  for (const l of log) {
+    const e = exercises.find((x) => x.id === l.exerciseId);
+    if (e) e.reviewed = true;
+  }
+  const dayStart = () => {
+    const d = new Date(now());
+    d.setHours(0, 0, 0, 0);
+    return d;
+  };
+  const lastAnswer = (id: ExerciseId) => log.findLast((l) => l.exerciseId === id);
+  const dueAt = (id: ExerciseId) => {
+    const l = lastAnswer(id);
+    return l ? new Date(l.at.getTime() + SECONDS[l.rating] * 1000) : null;
+  };
+  const card = (e: Stored): QueueCard => ({
+    exercise: view(e),
+    retrievability: e.reviewed ? 0.8 : null,
+  });
 
   const resolve = <T>(value: T) => Promise.resolve(structuredClone(value));
   const run = <T>(f: () => T): Promise<T> => {
@@ -190,6 +218,8 @@ export function createMemoryBackend(
           newCount: due.length,
           minutes: Math.ceil((due.length * 25) / 60),
           fading: [],
+          goal: goalOf(log, dayStart(), daily),
+          mistakes: mistakes(log, dayStart()).length,
           spaces: [...spaces]
             .sort((a, b) => key(a.name).localeCompare(key(b.name), "ru"))
             .map((s) => ({
@@ -208,6 +238,38 @@ export function createMemoryBackend(
         };
       }),
     todayQueue: () => run(queue),
+    deckQueue: (deckId) =>
+      run(() => {
+        deck(deckId);
+        const inside = new Set(subtree(deckId));
+        const all = exercises.filter((e) => inside.has(e.deckId));
+        return [...all.filter((e) => e.reviewed), ...all.filter((e) => !e.reviewed)].map(card);
+      }),
+    mistakesQueue: () =>
+      run(() =>
+        mistakes(log, dayStart()).flatMap((id) => {
+          const e = exercises.find((x) => x.id === id);
+          return e ? [card(e)] : [];
+        }),
+      ),
+    stats: () =>
+      run(() =>
+        statsOf({
+          log,
+          dayStart: dayStart(),
+          daily,
+          newCount: exercises.filter((e) => !e.reviewed).length,
+          dueAt: exercises.flatMap((e) => {
+            const d = e.reviewed ? dueAt(e.id) : null;
+            return d ? [d] : [];
+          }),
+        }),
+      ),
+    setDailyGoal: (goal) =>
+      run(() => {
+        daily = Math.min(1000, Math.max(0, Math.round(goal)));
+        return null;
+      }),
     answer: (id, answer) =>
       run(() => {
         const e = stored(id);
@@ -221,6 +283,7 @@ export function createMemoryBackend(
               ? answer.rating
               : "good";
         e.reviewed = true;
+        log.push({ exerciseId: id, at: now(), rating, durationMs: 20_000 });
         return {
           outcome,
           rating,

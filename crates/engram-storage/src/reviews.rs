@@ -16,6 +16,17 @@ pub struct ReviewRecord {
     pub duration_ms: u32,
 }
 
+/// One answer in the history of the whole library, for statistics.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LogEntry {
+    pub exercise: ExerciseId,
+    pub reviewed_at: Timestamp,
+    pub rating: Rating,
+    pub duration_ms: u32,
+    /// The exercise's first answer ever.
+    pub first: bool,
+}
+
 /// An exercise with its current memory state.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DueItem {
@@ -196,6 +207,59 @@ impl Storage {
         )?)
     }
 
+    /// Every answer given since `since`, oldest first.
+    pub fn log_since(&self, since: Timestamp) -> Result<Vec<LogEntry>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT l.exercise_id, l.reviewed_at, l.rating, l.duration_ms,
+                    NOT EXISTS (SELECT 1 FROM review_logs p WHERE p.exercise_id = l.exercise_id
+                                AND (p.reviewed_at, p.id) < (l.reviewed_at, l.id))
+             FROM review_logs l WHERE l.reviewed_at >= ?1 ORDER BY l.reviewed_at, l.id",
+        )?;
+        let rows = stmt
+            .query_map(params![since.as_second()], |r| {
+                Ok(LogEntry {
+                    exercise: ExerciseId(r.get(0)?),
+                    reviewed_at: ts(r.get(1)?),
+                    rating: Rating::from_value(r.get(2)?).unwrap_or(Rating::Again),
+                    duration_ms: r.get(3)?,
+                    first: r.get(4)?,
+                })
+            })?
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        Ok(rows)
+    }
+
+    /// Days with at least one answer, as whole days since `day_start`
+    /// (0 is that day, -1 the day before), latest first.
+    pub fn active_days(&self, day_start: Timestamp) -> Result<Vec<i64>> {
+        let mut stmt = self.conn.prepare(
+            // Integer division truncates toward zero; take the remainder off first to round down.
+            "SELECT DISTINCT (x - ((x % 86400) + 86400) % 86400) / 86400 AS d
+             FROM (SELECT reviewed_at - ?1 AS x FROM review_logs) ORDER BY d DESC",
+        )?;
+        let rows = stmt
+            .query_map(params![day_start.as_second()], |r| r.get(0))?
+            .collect::<std::result::Result<Vec<i64>, _>>()?;
+        Ok(rows)
+    }
+
+    /// Exercises with these ids and their memory state; unknown or never
+    /// reviewed ids are left out.
+    pub fn reviewed_by_id(&self, ids: &[ExerciseId]) -> Result<Vec<DueItem>> {
+        if ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let list: Vec<String> = ids.iter().map(|x| x.0.to_string()).collect();
+        self.reviewed(
+            &format!(
+                "?1 IS NOT NULL AND e.id IN ({}) ORDER BY e.id LIMIT ?2",
+                list.join(",")
+            ),
+            Timestamp::now(),
+            u32::MAX,
+        )
+    }
+
     /// Ratings of an exercise, oldest first.
     pub fn review_history(&self, id: ExerciseId) -> Result<Vec<ReviewRecord>> {
         let mut stmt = self.conn.prepare(
@@ -262,6 +326,33 @@ mod tests {
             confidence: Some(Confidence::Likely),
             duration_ms: 4200,
         }
+    }
+
+    #[test]
+    fn history_for_statistics() {
+        let (mut s, _, deck) = storage_with_deck();
+        let a = s.add_exercise(deck, &card(1), &[]).unwrap();
+        let b = s.add_exercise(deck, &card(2), &[]).unwrap();
+        let day = SignedDuration::from_hours(24);
+        s.record_review(a, &state(t0()), &record(t0() - day * 3, Rating::Good))
+            .unwrap();
+        s.record_review(a, &state(t0()), &record(t0() - day, Rating::Again))
+            .unwrap();
+        s.record_review(b, &state(t0()), &record(t0(), Rating::Easy))
+            .unwrap();
+        let log = s.log_since(t0() - day * 2).unwrap();
+        assert_eq!(
+            log.iter()
+                .map(|l| (l.exercise, l.rating, l.first))
+                .collect::<Vec<_>>(),
+            [(a, Rating::Again, false), (b, Rating::Easy, true)]
+        );
+        assert!(s.log_since(t0() - day * 9).unwrap()[0].first);
+        assert_eq!(s.active_days(t0()).unwrap(), [0, -1, -3]);
+        let items = s.reviewed_by_id(&[b, ExerciseId(99)]).unwrap();
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].exercise.id, b);
+        assert_eq!(s.reviewed_by_id(&[]).unwrap(), []);
     }
 
     #[test]

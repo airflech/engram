@@ -17,6 +17,9 @@ export interface TodaySummary {
   dueCount: number;
   minutes: number;
   fading: FadingExercise[];
+  goal: { daily: number; done: number; streak: number };
+  /** Exercises forgotten in the last week and not recalled since. */
+  mistakes: number;
 }
 
 /** Today view of the core's summary. */
@@ -32,10 +35,12 @@ export function toTodayView(summary: CoreSummary, date: Date): TodaySummary {
       retention: f.retention,
       overdueDays: f.overdueDays,
     })),
+    goal: summary.goal,
+    mistakes: summary.mistakes,
   };
 }
 
-const plural = (n: number, one: string, few: string, many: string) => {
+export const plural = (n: number, one: string, few: string, many: string) => {
   const mod10 = n % 10;
   const mod100 = n % 100;
   if (mod10 === 1 && mod100 !== 11) return one;
@@ -67,4 +72,17 @@ export function formatDay(date: Date): string {
     month: "long",
   }).format(date);
   return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+const answersWord = (n: number) => plural(n, "ответ", "ответа", "ответов");
+
+/** "12 из 20 ответов на сегодня", or the goal met. */
+export function goalText(goal: { daily: number; done: number }): string {
+  if (goal.done >= goal.daily)
+    return `Цель на сегодня выполнена: ${goal.done} ${answersWord(goal.done)}`;
+  return `${goal.done} из ${goal.daily} ${plural(goal.daily, "ответа", "ответов", "ответов")} на сегодня`;
+}
+
+export function streakText(streak: number): string {
+  return streak > 0 ? `${streak} ${daysWord(streak)} подряд` : "";
 }

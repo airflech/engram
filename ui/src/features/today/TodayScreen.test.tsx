@@ -29,9 +29,40 @@ describe("TodayScreen", () => {
   });
 
   it("offers no start button when nothing is due", () => {
-    render(<TodayScreen today={{ ...sampleToday, dueCount: 0, fading: [] }} onStart={() => {}} />);
+    render(
+      <TodayScreen
+        today={{ ...sampleToday, dueCount: 0, fading: [], mistakes: 0 }}
+        onStart={() => {}}
+      />,
+    );
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
     expect(screen.queryByRole("region")).not.toBeInTheDocument();
+  });
+});
+
+describe("TodayScreen goal and mistakes", () => {
+  it("shows progress towards the goal and the streak", () => {
+    render(<TodayScreen today={sampleToday} />);
+    const bar = screen.getByRole("progressbar", { name: "Цель на день" });
+    expect(bar).toHaveAttribute("aria-valuenow", "12");
+    expect(bar).toHaveAttribute("aria-valuemax", "30");
+    expect(screen.getByText("12 из 30 ответов на сегодня")).toBeInTheDocument();
+    expect(screen.getByText("6 дней подряд")).toBeInTheDocument();
+  });
+
+  it("hides the goal when it is off and nothing was studied", () => {
+    render(<TodayScreen today={{ ...sampleToday, goal: { daily: 0, done: 0, streak: 0 } }} />);
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+  });
+
+  it("starts work on mistakes", async () => {
+    const onMistakes = vi.fn();
+    render(<TodayScreen today={sampleToday} onMistakes={onMistakes} />);
+    expect(screen.getByRole("region", { name: "Работа над ошибками" })).toHaveTextContent(
+      "3 упражнения",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Разобрать ошибки" }));
+    expect(onMistakes).toHaveBeenCalledOnce();
   });
 });
 

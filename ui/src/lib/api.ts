@@ -24,6 +24,7 @@ import type {
   Issue,
   QueueCard,
   SpaceId,
+  Stats,
   TodaySummary,
 } from "./bindings";
 
@@ -75,6 +76,13 @@ export async function getAppInfo(): Promise<AppInfo | null> {
 export const api = {
   todaySummary: (now?: Date) => call<TodaySummary>("today_summary", { dayStart: startOfDay(now) }),
   todayQueue: (now?: Date) => call<QueueCard[]>("today_queue", { dayStart: startOfDay(now) }),
+  /** Every exercise of a topic and its subtopics, for review before an exam. */
+  deckQueue: (deckId: DeckId) => call<QueueCard[]>("deck_queue", { deckId }),
+  /** Exercises forgotten in the last week and not recalled since. */
+  mistakesQueue: (now?: Date) => call<QueueCard[]>("mistakes_queue", { dayStart: startOfDay(now) }),
+  stats: (now?: Date) => call<Stats>("stats", { dayStart: startOfDay(now) }),
+  /** Answers a day to aim for; 0 turns the goal off. */
+  setDailyGoal: (goal: number) => call<null>("set_daily_goal", { goal }),
   answer: (id: ExerciseId, answer: Answer, durationMs: number) =>
     call<AnswerResult>("answer", { id, answer, durationMs: Math.max(0, Math.round(durationMs)) }),
   previewIntervals: (id: ExerciseId) => call<IntervalPreview[]>("preview_intervals", { id }),

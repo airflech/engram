@@ -24,6 +24,9 @@ pub struct TodaySummary {
     pub spaces: Vec<SpaceSummary>,
     /// Weakest due exercises, weakest first.
     pub fading: Vec<FadingItem>,
+    pub goal: crate::Goal,
+    /// Exercises forgotten in the last week and not recalled since.
+    pub mistakes: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -191,6 +194,8 @@ pub(crate) fn build<S: Scheduler>(
         minutes,
         spaces,
         fading,
+        goal: app.goal(day_start)?,
+        mistakes: u32::try_from(app.mistakes(day_start)?.len()).unwrap_or(u32::MAX),
     })
 }
 

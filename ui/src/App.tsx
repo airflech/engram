@@ -6,6 +6,7 @@ import { LibraryProvider, useLibrary } from "./features/library/library";
 import { Sidebar } from "./features/library/Sidebar";
 import { SessionRoute } from "./features/session/SessionRoute";
 import { AppShell } from "./features/shell/AppShell";
+import { StatsRoute } from "./features/stats/StatsRoute";
 import { TodayRoute } from "./features/today/TodayRoute";
 import { BackendProvider, type Backend } from "./lib/backend";
 
@@ -33,7 +34,14 @@ export function App({ backend, demo = false, now = () => new Date(), initialRout
 function Shell({ demo, now }: { demo: boolean; now: () => Date }) {
   const { route } = useNavigation();
   const { state } = useLibrary();
-  if (route.name === "session" && state.status === "ready") return <SessionRoute now={now} />;
+  if (route.name === "session" && state.status === "ready")
+    return (
+      <SessionRoute
+        key={JSON.stringify(route.source ?? null)}
+        now={now}
+        {...(route.source && { source: route.source })}
+      />
+    );
   return (
     <AppShell
       sidebar={<Sidebar />}
@@ -57,6 +65,8 @@ function Main({ now }: { now: () => Date }) {
       return <TodayRoute now={now} />;
     case "import":
       return <ImportScreen />;
+    case "stats":
+      return <StatsRoute now={now} />;
     case "deck":
       return <DeckScreen key={route.deckId} deckId={route.deckId} />;
     case "new-exercise":

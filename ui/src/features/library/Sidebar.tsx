@@ -159,14 +159,24 @@ export function Sidebar() {
 
   return (
     <div className={s.sidebar}>
-      <button
-        type="button"
-        className={s.today}
-        aria-current={route.name === "today" ? "page" : undefined}
-        onClick={() => go({ name: "today" })}
-      >
-        Сегодня
-      </button>
+      <div className={s.views}>
+        <button
+          type="button"
+          className={s.today}
+          aria-current={route.name === "today" ? "page" : undefined}
+          onClick={() => go({ name: "today" })}
+        >
+          Сегодня
+        </button>
+        <button
+          type="button"
+          className={s.today}
+          aria-current={route.name === "stats" ? "page" : undefined}
+          onClick={() => go({ name: "stats" })}
+        >
+          Статистика
+        </button>
+      </div>
 
       {spaces.map((space) => (
         <section key={space.id} className={s.space} aria-labelledby={`space-${space.id}`}>

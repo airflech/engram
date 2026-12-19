@@ -8,6 +8,7 @@
 mod anki;
 mod packs;
 mod queue;
+mod stats;
 mod summary;
 
 pub use anki::read_anki;
@@ -16,6 +17,7 @@ pub use packs::{
     PackFile, PreviewDeck,
 };
 pub use queue::{interleave, QueueItem};
+pub use stats::{Goal, Maturity, Stats, ACTIVITY_DAYS, DEFAULT_GOAL, FORECAST_DAYS, MAX_GOAL};
 pub use summary::{DeckSummary, FadingItem, SpaceSummary, TodaySummary};
 
 use engram_core::{

@@ -1,13 +1,17 @@
 import { createContext, use, useMemo, useState, type ReactNode } from "react";
 import type { DeckId, ExerciseId } from "../lib/bindings";
 
+/** What a study session reviews, other than today's queue. */
+export type StudySource = { type: "deck"; deckId: DeckId } | { type: "mistakes" };
+
 export type Route =
   | { name: "today" }
   | { name: "deck"; deckId: DeckId }
   | { name: "new-exercise"; deckId: DeckId }
   | { name: "edit-exercise"; deckId: DeckId; exerciseId: ExerciseId }
-  | { name: "session" }
-  | { name: "import" };
+  | { name: "session"; source?: StudySource }
+  | { name: "import" }
+  | { name: "stats" };
 
 export interface Navigation {
   route: Route;
