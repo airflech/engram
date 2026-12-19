@@ -1,0 +1,117 @@
+# engram guide
+
+engram helps you remember study material for the long term: you write exercises, and every day the app picks the ones you are about to forget. [Русская версия](guide.md)
+
+## Installing
+
+Installers are on the [Releases](https://github.com/airflech/engram/releases/latest) page and on the [website](https://airflech.github.io/engram/en/).
+
+### macOS 11 and later
+
+1. Download `engram_…_universal.dmg`. It works on both Intel and Apple Silicon.
+2. Open it and drag engram into Applications.
+3. Start engram from Launchpad or Spotlight. To keep it at hand, right-click its Dock icon → Options → Keep in Dock.
+
+Until the installer is signed with an Apple certificate, macOS says on first launch that it cannot verify the developer. Open System Settings → Privacy & Security and click Open Anyway next to the message about engram. You only need to do this once.
+
+### Windows 10 and later
+
+1. Download `engram_…_x64-setup.exe` and run it.
+2. Pick the installer language. No administrator rights are needed: engram installs for the current user only.
+3. On the last step, keep "Create desktop shortcut" checked.
+
+If SmartScreen says "Windows protected your PC", click More info → Run anyway. This goes away once the installer is signed.
+
+### Linux
+
+- **Debian, Ubuntu, Mint:** `sudo apt install ./engram_…_amd64.deb`
+- **Fedora, openSUSE:** `sudo dnf install ./engram-…x86_64.rpm`
+- **Any distribution:** make `engram_…_amd64.AppImage` executable (`chmod +x`) and run it.
+
+After installing a package, engram appears in the applications menu under Education. To put a shortcut on the desktop, copy it there: `cp /usr/share/applications/engram*.desktop ~/Desktop/`. GNOME shows desktop icons only with an extension such as Desktop Icons NG.
+
+### Updates
+
+engram checks for updates on start and offers to install a new version. Updates are signed: the app installs only builds from this repository. To check by hand, open Settings → Updates.
+
+## How it is organized
+
+- A **space** holds the topics of one course or exam, such as "Anatomy, year 2".
+- A **topic** holds exercises and can hold subtopics nested to any depth.
+- An **exercise** is one thing to remember. Several short exercises work better than one long one.
+- **Tags** let you review across topics, for example everything tagged "exam".
+
+A topic's name shows how well you remember it: a fresh topic is written in bright ink, a forgotten one in faded ink.
+
+## Exercise types
+
+| Type          | What you do                                                  |
+| ------------- | ------------------------------------------------------------ |
+| Card          | Recall the answer; can also be asked the other way round     |
+| Gaps          | Fill in the missing words                                    |
+| Choice        | Pick one or several correct options                          |
+| True or false | Judge a statement                                            |
+| Typed answer  | Write the answer; small typos, case and accents are forgiven |
+| Order         | Put items in order                                           |
+| Pairs         | Join the pairs                                               |
+| Groups        | Sort items into groups                                       |
+| Diagram       | Name the hidden parts of a picture                           |
+| Explanation   | Answer in your own words, then compare with a model answer   |
+
+Questions and answers support Markdown, LaTeX formulas (`$a^2 + b^2 = c^2$`) and pictures: paste or drop a file into the field. An exercise can have a hint and an explanation shown after the answer.
+
+## Reviewing
+
+Today lists the exercises that are due. Those you are about to forget come first; topics are mixed.
+
+- engram checks exercises with a right answer (choice, typing, ordering…) itself. Before checking, say how sure you are: a lucky guess comes back sooner.
+- You rate flashcards, pictures and explanations yourself: Forgot, Hard, Recalled or Easy. Each button shows when the exercise comes back.
+- What you forget comes back in the same session a few minutes later.
+
+The [FSRS](https://github.com/open-spaced-repetition/fsrs-rs) algorithm schedules reviews: it estimates how likely you are to recall each exercise and brings it back when that drops to about 90%.
+
+To go through a whole topic, say before an exam, open it and click Review the whole topic. Mistakes to work on collects everything you forgot this week.
+
+## Statistics and goal
+
+Statistics shows how much you studied, how often you recall on the first try, what comes back in the next week and how firmly the material is learned. There you also set a daily goal: how many answers you want to give a day. 0 turns the goal off.
+
+## Importing
+
+Import adds an engram pack (`.json`, or `.zip` with pictures), a CSV table or an Anki deck (`.apkg`). Before anything is added you see what goes in and what is left out.
+
+AI is handy for writing exercises: the Import screen has a ready prompt. Copy it, fill in the topic and the number of exercises, send it with your notes to ChatGPT, Claude or another model, save the answer to a file and import it. The pack format is described in [import.md](import.md).
+
+## Backups and your data
+
+All data stays on your computer, in one SQLite file:
+
+| System  | Folder                                                    |
+| ------- | --------------------------------------------------------- |
+| macOS   | `~/Library/Application Support/io.github.airflech.engram` |
+| Windows | `%APPDATA%\io.github.airflech.engram`                     |
+| Linux   | `~/.local/share/io.github.airflech.engram`                |
+
+Once a day on start, engram saves a copy of the whole library into the `backups` subfolder and keeps the last 14. In Settings → Backups you can back up right away or restore the library from any copy. The current state is saved before a restore too.
+
+## Keys
+
+| Keys                   | Action                              |
+| ---------------------- | ----------------------------------- |
+| ⌘K / Ctrl+K            | Command palette: topics and actions |
+| Enter                  | Start a review, check, continue     |
+| Space                  | Show the answer                     |
+| 1 – 4                  | Rate how well you remembered        |
+| H                      | Hint                                |
+| Esc                    | Finish the review                   |
+| N                      | New exercise in the open topic      |
+| ⌘Enter / Ctrl+Enter    | Save the exercise                   |
+| ⌘K / Ctrl+K in a cloze | Turn the selection into a gap       |
+
+## Language
+
+The interface is in English and Russian. Choose in Settings → Language; by default engram follows the system language. Your topics and exercises are not translated.
+
+## If something goes wrong
+
+Describe the problem in [Issues](https://github.com/airflech/engram/issues): what you did, what you expected, what happened, your engram version and system.

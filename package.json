@@ -9,12 +9,14 @@
   "scripts": {
     "dev": "pnpm --filter ui dev",
     "build": "pnpm --filter ui build",
-    "test": "pnpm --filter ui test",
+    "test": "pnpm --filter ui --filter site test",
     "lint": "pnpm --filter ui lint",
-    "typecheck": "pnpm --filter ui typecheck",
+    "typecheck": "pnpm --filter ui --filter site typecheck",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "bundle": "tauri build --config src-tauri/tauri.unsigned.conf.json",
+    "site": "pnpm --filter site build && pnpm --filter ui exec vite build --outDir ../site/dist/demo --emptyOutDir"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.13.1",

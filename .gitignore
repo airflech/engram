@@ -5,6 +5,7 @@ src-tauri/gen/
 # JS
 node_modules/
 ui/dist/
+site/dist/
 ui/coverage/
 *.tsbuildinfo
 
