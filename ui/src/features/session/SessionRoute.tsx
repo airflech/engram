@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigation } from "../../app/navigation";
+import { useNavigation, type StudySource } from "../../app/navigation";
 import { Button, Progress } from "../../design-system/components";
 import { useBackend } from "../../lib/backend";
 import type { DeckId, ExerciseId, QueueCard } from "../../lib/bindings";
@@ -16,7 +16,30 @@ import s from "./Session.module.css";
 type Load = { status: "loading" } | { status: "error" } | { status: "ready"; session: Session };
 
 /** Today's review, one exercise at a time, without the topic tree in the way. */
-export function SessionRoute({ now }: { now: () => Date }) {
+/** Words that change with what the session reviews. */
+const WORDS = {
+  today: {
+    failed: "Не удалось собрать упражнения на сегодня.",
+    emptyTitle: "На сегодня всё повторено",
+    emptyText: "Новые упражнения появятся завтра или когда вы их добавите.",
+    doneTitle: "На сегодня всё",
+  },
+  deck: {
+    failed: "Не удалось собрать упражнения темы.",
+    emptyTitle: "В этой теме пока нет упражнений",
+    emptyText: "Добавьте упражнения или импортируйте их, и тему можно будет повторить целиком.",
+    doneTitle: "Тема повторена",
+  },
+  mistakes: {
+    failed: "Не удалось собрать ошибки.",
+    emptyTitle: "Ошибок не осталось",
+    emptyText: "Всё, что забылось за неделю, вы с тех пор вспомнили.",
+    doneTitle: "Ошибки разобраны",
+  },
+} as const;
+
+export function SessionRoute({ now, source }: { now: () => Date; source?: StudySource }) {
+  const words = WORDS[source?.type ?? "today"];
   const backend = useBackend();
   const { state, refresh } = useLibrary();
   const { go } = useNavigation();
@@ -26,18 +49,26 @@ export function SessionRoute({ now }: { now: () => Date }) {
 
   useEffect(() => {
     let live = true;
-    backend.todayQueue(startedAt).then(
+    const queue =
+      source?.type === "deck"
+        ? backend.deckQueue(source.deckId)
+        : source?.type === "mistakes"
+          ? backend.mistakesQueue(startedAt)
+          : backend.todayQueue(startedAt);
+    queue.then(
       (queue) => live && setLoad({ status: "ready", session: start(queue) }),
       () => live && setLoad({ status: "error" }),
     );
     return () => {
       live = false;
     };
+    // The source is fixed for the life of the screen; App remounts it for another.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [backend, startedAt]);
 
   const leave = () => {
     void refresh();
-    go({ name: "today" });
+    go(source?.type === "deck" ? { name: "deck", deckId: source.deckId } : { name: "today" });
   };
   const session = load.status === "ready" ? load.session : null;
   const done = session !== null && (ended || finished(session));
@@ -66,7 +97,7 @@ export function SessionRoute({ now }: { now: () => Date }) {
   if (load.status === "error" || !session) {
     return (
       <Centered>
-        <p role="alert">Не удалось собрать упражнения на сегодня.</p>
+        <p role="alert">{words.failed}</p>
         <Button variant="quiet" onClick={leave}>
           Вернуться
         </Button>
@@ -76,15 +107,15 @@ export function SessionRoute({ now }: { now: () => Date }) {
   if (!session.cards.length) {
     return (
       <Centered>
-        <h1 className={s.doneTitle}>На сегодня всё повторено</h1>
-        <p className={s.doneText}>Новые упражнения появятся завтра или когда вы их добавите.</p>
+        <h1 className={s.doneTitle}>{words.emptyTitle}</h1>
+        <p className={s.doneText}>{words.emptyText}</p>
         <Button autoFocus onClick={leave}>
           Готово
         </Button>
       </Centered>
     );
   }
-  if (done) return <Summary session={session} onDone={leave} />;
+  if (done) return <Summary session={session} title={words.doneTitle} onDone={leave} />;
 
   const card = current(session) as QueueCard;
   const update = (f: (s: Session) => Session) =>
@@ -121,7 +152,15 @@ function Centered({ children }: { children: React.ReactNode }) {
   );
 }
 
-function Summary({ session, onDone }: { session: Session; onDone: () => void }) {
+function Summary({
+  session,
+  title,
+  onDone,
+}: {
+  session: Session;
+  title: string;
+  onDone: () => void;
+}) {
   const sum = summarize(session.answered);
   const answeredIds = new Set(session.answered.map((a) => a.id));
   const left = new Set(session.cards.map((c) => c.exercise.id).filter((id) => !answeredIds.has(id)))
@@ -129,7 +168,7 @@ function Summary({ session, onDone }: { session: Session; onDone: () => void }) 
   const byId = new Map<ExerciseId, QueueCard>(session.cards.map((c) => [c.exercise.id, c]));
   return (
     <Centered>
-      <h1 className={s.doneTitle}>{left ? "Повторение прервано" : "На сегодня всё"}</h1>
+      <h1 className={s.doneTitle}>{left ? "Повторение прервано" : title}</h1>
       <p className={s.doneText}>
         {exercisesCount(sum.exercises)} за {sum.minutes}{" "}
         {plural(sum.minutes, "минуту", "минуты", "минут")}. С первого раза вспомнилось{" "}

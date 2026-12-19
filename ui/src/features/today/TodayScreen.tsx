@@ -1,16 +1,26 @@
-import { Button } from "../../design-system/components";
+import { Button, Progress } from "../../design-system/components";
 import { useShortcut } from "../../lib/useShortcut";
 import { Trace } from "../../design-system/components";
-import { formatDay, headline, overdueText, type TodaySummary } from "./model";
+import {
+  exercisesWord,
+  formatDay,
+  goalText,
+  headline,
+  overdueText,
+  streakText,
+  type TodaySummary,
+} from "./model";
 import s from "./TodayScreen.module.css";
 
 export interface TodayScreenProps {
   today: TodaySummary;
   /** Omitted until study sessions exist; the button is then disabled. */
   onStart?: () => void;
+  onMistakes?: () => void;
 }
 
-export function TodayScreen({ today, onStart }: TodayScreenProps) {
+export function TodayScreen({ today, onStart, onMistakes }: TodayScreenProps) {
+  const { goal } = today;
   const nothingDue = today.dueCount === 0;
   useShortcut("Enter", () => onStart?.(), { enabled: Boolean(onStart) && !nothingDue });
   return (
@@ -28,6 +38,38 @@ export function TodayScreen({ today, onStart }: TodayScreenProps) {
           </Button>
           <p className={s.note}>Сначала то, что вот-вот забудется. Темы перемешаны.</p>
         </>
+      )}
+
+      {(goal.daily > 0 || goal.streak > 0) && (
+        <div className={s.goal}>
+          {goal.daily > 0 && (
+            <>
+              <Progress value={goal.done} max={goal.daily} label="Цель на день" />
+              <p className={s.goalText}>{goalText(goal)}</p>
+            </>
+          )}
+          {goal.streak > 0 && <p className={s.streak}>{streakText(goal.streak)}</p>}
+        </div>
+      )}
+
+      {today.mistakes > 0 && (
+        <section className={s.mistakes} aria-labelledby="mistakes-title">
+          <h2 id="mistakes-title" className={s.sectionTitle}>
+            Работа над ошибками
+          </h2>
+          <p className={s.lead}>
+            За неделю забылось и ещё не вспомнилось {today.mistakes} {exercisesWord(today.mistakes)}
+            . Их можно разобрать отдельно, не дожидаясь срока.
+          </p>
+          <Button
+            variant="quiet"
+            className={s.mistakesButton}
+            onClick={onMistakes}
+            disabled={!onMistakes}
+          >
+            Разобрать ошибки
+          </Button>
+        </section>
       )}
 
       {today.fading.length > 0 && (

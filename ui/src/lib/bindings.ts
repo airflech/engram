@@ -116,6 +116,21 @@ path: Array<string>, retention: number,
  */
 overdueDays: number, };
 
+export type Goal = { 
+/**
+ * Answers a day the learner aims for; 0 when no goal is set.
+ */
+daily: number, 
+/**
+ * Answers given today.
+ */
+done: number, 
+/**
+ * Days in a row with at least one answer, up to today. Not broken
+ * until a whole day passes without answers.
+ */
+streak: number, };
+
 export type ImportPreview = { title: string, description: string | null, decks: Array<PreviewDeck>, 
 /**
  * Exercises that will be imported.
@@ -145,6 +160,24 @@ path: string,
  * What is wrong, in Russian, for the person fixing it.
  */
 message: string, };
+
+export type Maturity = { 
+/**
+ * Never answered.
+ */
+new: number, 
+/**
+ * Seen for the first time recently or forgotten: in short steps.
+ */
+learning: number, 
+/**
+ * Remembered for less than three weeks.
+ */
+young: number, 
+/**
+ * Remembered for three weeks or more.
+ */
+mature: number, };
 
 export type MediaInfo = { 
 /**
@@ -194,6 +227,29 @@ export type SpaceSummary = { id: SpaceId, name: string,
  */
 decks: Array<DeckSummary>, };
 
+export type Stats = { 
+/**
+ * Answers per day, oldest first; the last entry is today.
+ */
+activity: Array<number>, goal: Goal, longestStreak: number, 
+/**
+ * Answers and minutes spent over the days in `activity`.
+ */
+reviews: number, minutes: number, 
+/**
+ * Share of answers in the last 30 days that were remembered, not
+ * counting first sight; `None` with nothing to measure.
+ */
+recall: number | null, 
+/**
+ * Exercises due each day from today, today including the overdue.
+ */
+forecast: Array<number>, maturity: Maturity, 
+/**
+ * Exercises forgotten in the last week and not recalled since.
+ */
+mistakes: number, };
+
 export type TodaySummary = { 
 /**
  * Reviews due plus new exercises available today.
@@ -206,6 +262,10 @@ minutes: number, spaces: Array<SpaceSummary>,
 /**
  * Weakest due exercises, weakest first.
  */
-fading: Array<FadingItem>, };
+fading: Array<FadingItem>, goal: Goal, 
+/**
+ * Exercises forgotten in the last week and not recalled since.
+ */
+mistakes: number, };
 
 export type Verdict = "correct" | "almost_correct" | "incorrect";

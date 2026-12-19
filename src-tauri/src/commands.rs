@@ -9,7 +9,7 @@ use crate::AppState;
 use engram_core::{DeckId, Exercise, ExerciseId, Issue, MediaInfo, Rating, SpaceId};
 use engram_service::{
     Answer, AnswerResult, Engram, ExportTarget, ImportPreview, ImportReport, ImportTarget,
-    PackFile, ServiceError, TodaySummary,
+    PackFile, QueueItem, ServiceError, Stats, TodaySummary,
 };
 use engram_storage::{StorageError, StoredExercise};
 use jiff::Timestamp;
@@ -146,7 +146,7 @@ type Res<T> = Result<T, CommandError>;
 pub mod ops {
     use super::{
         AppInfo, DeckId, Engram, Exercise, ExerciseId, ExerciseView, IntervalPreview, MediaInfo,
-        PackFile, QueueCard, Res, Timestamp,
+        PackFile, QueueCard, QueueItem, Res, Timestamp,
     };
     use engram_storage::StorageError;
 
@@ -173,15 +173,18 @@ pub mod ops {
         })
     }
 
-    pub fn today_queue(app: &Engram, now: Timestamp, day_start: Timestamp) -> Res<Vec<QueueCard>> {
-        Ok(app
-            .today_queue(now, day_start)?
+    pub fn cards(items: Vec<QueueItem>) -> Vec<QueueCard> {
+        items
             .into_iter()
             .map(|q| QueueCard {
                 exercise: q.exercise.into(),
                 retrievability: q.retrievability,
             })
-            .collect())
+            .collect()
+    }
+
+    pub fn today_queue(app: &Engram, now: Timestamp, day_start: Timestamp) -> Res<Vec<QueueCard>> {
+        Ok(cards(app.today_queue(now, day_start)?))
     }
 
     pub fn preview_intervals(
@@ -307,7 +310,8 @@ mod handlers {
     use super::{
         ops, with, Answer, AnswerResult, AppInfo, AppState, CommandError, DeckId, ErrorKind,
         Exercise, ExerciseId, ExerciseView, ExportTarget, ImportPreview, ImportReport,
-        ImportTarget, IntervalPreview, MediaInfo, QueueCard, Res, SpaceId, Timestamp, TodaySummary,
+        ImportTarget, IntervalPreview, MediaInfo, QueueCard, Res, SpaceId, Stats, Timestamp,
+        TodaySummary,
     };
     use tauri::ipc::{InvokeBody, Request};
     type State<'a> = tauri::State<'a, AppState>;
@@ -328,6 +332,32 @@ mod handlers {
     #[tauri::command]
     pub fn today_queue(state: State<'_>, day_start: Timestamp) -> Res<Vec<QueueCard>> {
         with(&state, |a| ops::today_queue(a, Timestamp::now(), day_start))
+    }
+
+    /// Every exercise of a topic and its subtopics, for review before an exam.
+    #[tauri::command]
+    pub fn deck_queue(state: State<'_>, deck_id: DeckId) -> Res<Vec<QueueCard>> {
+        with(&state, |a| {
+            Ok(ops::cards(a.deck_queue(deck_id, Timestamp::now())?))
+        })
+    }
+
+    /// Exercises forgotten in the last week and not recalled since.
+    #[tauri::command]
+    pub fn mistakes_queue(state: State<'_>, day_start: Timestamp) -> Res<Vec<QueueCard>> {
+        with(&state, |a| {
+            Ok(ops::cards(a.mistakes_queue(Timestamp::now(), day_start)?))
+        })
+    }
+
+    #[tauri::command]
+    pub fn stats(state: State<'_>, day_start: Timestamp) -> Res<Stats> {
+        with(&state, |a| Ok(a.stats(day_start)?))
+    }
+
+    #[tauri::command]
+    pub fn set_daily_goal(state: State<'_>, goal: u32) -> Res<()> {
+        with(&state, |a| Ok(a.set_daily_goal(goal)?))
     }
 
     #[tauri::command]
@@ -589,7 +619,7 @@ mod tests {
         assert_eq!(info.spaces, 1);
         assert_eq!(
             serde_json::to_value(info).unwrap(),
-            serde_json::json!({ "version": engram_core::VERSION, "schemaVersion": 3, "spaces": 1 })
+            serde_json::json!({ "version": engram_core::VERSION, "schemaVersion": 4, "spaces": 1 })
         );
     }
 
@@ -749,6 +779,9 @@ mod tests {
             s::ImportTarget::decl(&cfg),
             s::ImportReport::decl(&cfg),
             s::ExportTarget::decl(&cfg),
+            s::Stats::decl(&cfg),
+            s::Goal::decl(&cfg),
+            s::Maturity::decl(&cfg),
             c::ExerciseKind::decl(&cfg),
             c::Response::decl(&cfg),
             c::Outcome::decl(&cfg),

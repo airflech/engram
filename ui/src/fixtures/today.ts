@@ -5,6 +5,8 @@ export const sampleToday: TodaySummary = {
   date: new Date(2026, 11, 18),
   dueCount: 42,
   minutes: 18,
+  goal: { daily: 30, done: 12, streak: 6 },
+  mistakes: 3,
   fading: [
     {
       id: 100,

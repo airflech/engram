@@ -10,12 +10,13 @@ mod exercises;
 mod media;
 mod migrations;
 mod reviews;
+mod settings;
 mod spaces;
 
 pub use decks::Deck;
 pub use exercises::StoredExercise;
 pub use media::Media;
-pub use reviews::{DueItem, ReviewRecord};
+pub use reviews::{DueItem, LogEntry, ReviewRecord};
 pub use spaces::Space;
 
 use engram_core::Issue;

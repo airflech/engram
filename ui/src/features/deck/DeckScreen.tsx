@@ -105,6 +105,14 @@ export function DeckScreen({ deckId }: { deckId: DeckId }) {
         <Button shortcut="N" onClick={add}>
           Добавить упражнение
         </Button>
+        {(deck.exercises > 0 || children.length > 0) && (
+          <Button
+            variant="quiet"
+            onClick={() => go({ name: "session", source: { type: "deck", deckId: deck.id } })}
+          >
+            Повторить всю тему
+          </Button>
+        )}
       </div>
 
       {children.length > 0 && (

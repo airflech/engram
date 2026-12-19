@@ -23,6 +23,7 @@ export function TodayRoute({ now }: { now: () => Date }) {
       <TodayScreen
         today={today}
         {...(today.dueCount > 0 && { onStart: () => go({ name: "session" }) })}
+        onMistakes={() => go({ name: "session", source: { type: "mistakes" } })}
       />
     );
   }
