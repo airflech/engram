@@ -105,7 +105,7 @@ pub fn create(storage: &Storage, dir: &Path, now: Timestamp) -> Result<Backup> {
 pub fn auto(storage: &Storage, dir: &Path, now: Timestamp) -> Result<Option<Backup>> {
     let due = list(dir)?
         .first()
-        .is_none_or(|b| now.duration_since(b.created_at) >= AUTO_EVERY);
+        .map_or(true, |b| now.duration_since(b.created_at) >= AUTO_EVERY);
     due.then(|| create(storage, dir, now)).transpose()
 }
 
@@ -207,7 +207,7 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let dir = tmp.path().join("backups");
         let s = library(&tmp.path().join("engram.db"), 2);
-        assert!(list(&dir).unwrap().is_empty());
+        assert_eq!(list(&dir).unwrap(), []);
         let first = create(&s, &dir, t("2026-12-18T09:00:00Z")).unwrap();
         let twin = create(&s, &dir, t("2026-12-18T09:00:00Z")).unwrap();
         assert_ne!(first.name, twin.name);

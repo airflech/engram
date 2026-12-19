@@ -11,6 +11,7 @@ import { SettingsScreen } from "./features/settings/SettingsScreen";
 import { StatsRoute } from "./features/stats/StatsRoute";
 import { TodayRoute } from "./features/today/TodayRoute";
 import { BackendProvider, useBackend, type Backend } from "./lib/backend";
+import { noUpdater, UpdatesProvider, useUpdates, type Updater } from "./lib/updates";
 import { CommandPalette } from "./features/palette/CommandPalette";
 import { commandsFor } from "./features/palette/commands";
 
@@ -20,17 +21,27 @@ export interface AppProps {
   demo?: boolean;
   now?: () => Date;
   initialRoute?: Route;
+  /** Where updates come from; none outside the desktop app. */
+  updater?: Updater;
 }
 
-export function App({ backend, demo = false, now = () => new Date(), initialRoute }: AppProps) {
+export function App({
+  backend,
+  demo = false,
+  now = () => new Date(),
+  initialRoute,
+  updater = noUpdater,
+}: AppProps) {
   return (
-    <BackendProvider backend={backend}>
-      <LibraryProvider>
-        <NavigationProvider {...(initialRoute && { initial: initialRoute })}>
-          <Shell demo={demo} now={now} />
-        </NavigationProvider>
-      </LibraryProvider>
-    </BackendProvider>
+    <UpdatesProvider updater={updater} checkOnStart={!demo}>
+      <BackendProvider backend={backend}>
+        <LibraryProvider>
+          <NavigationProvider {...(initialRoute && { initial: initialRoute })}>
+            <Shell demo={demo} now={now} />
+          </NavigationProvider>
+        </LibraryProvider>
+      </BackendProvider>
+    </UpdatesProvider>
   );
 }
 
@@ -39,6 +50,7 @@ function Shell({ demo, now }: { demo: boolean; now: () => Date }) {
   const { route, go } = useNavigation();
   const { state } = useLibrary();
   const backend = useBackend();
+  const updates = useUpdates();
   const [palette, setPalette] = useState(false);
   const inSession = route.name === "session" && state.status === "ready";
   // ⌘K in a text area makes a cloze gap in the editor; everywhere else it opens the palette.
@@ -77,6 +89,14 @@ function Shell({ demo, now }: { demo: boolean; now: () => Date }) {
       <AppShell
         sidebar={<Sidebar />}
         {...(demo && { notice: "Демо-данные: ядро не подключено, изменения не сохраняются" })}
+        {...(updates.state.status === "available" &&
+          route.name !== "settings" && {
+            update: {
+              text: `Вышла версия ${updates.state.update.version}`,
+              action: "Обновить",
+              onAction: () => go({ name: "settings" }),
+            },
+          })}
       >
         <Main now={now} />
       </AppShell>
