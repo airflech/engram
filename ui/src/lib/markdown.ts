@@ -2,6 +2,7 @@ import katex from "katex";
 import MarkdownIt, { type StateBlock, type StateInline } from "markdown-it";
 import { isMediaName } from "./media";
 import type { MediaUrl } from "./mediaUrl";
+import { t } from "../i18n";
 
 /**
  * Markdown for study material, with formulas: `$x^2$` inline and `$$…$$`
@@ -36,7 +37,7 @@ md.renderer.rules.image = (tokens, i, options, env, self) => {
   const name = src.startsWith("media:") ? src.slice("media:".length) : "";
   const url = isMediaName(name) ? mediaOf(env)?.(name) : undefined;
   if (!url)
-    return `<span class="picture-missing">${esc(alt ? `Картинка: ${alt}` : "Картинка")}</span>`;
+    return `<span class="picture-missing">${esc(alt ? t().markdown.pictureNamed(alt) : t().markdown.picture)}</span>`;
   return `<img class="picture" src="${esc(url)}" alt="${esc(alt)}" loading="lazy" decoding="async">`;
 };
 

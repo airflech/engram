@@ -4,42 +4,19 @@ import { Button, Progress } from "../../design-system/components";
 import { useBackend } from "../../lib/backend";
 import type { DeckId, ExerciseId, QueueCard } from "../../lib/bindings";
 import { previewText } from "../../lib/exercise";
-import { plural } from "../../lib/plural";
 import { useShortcut } from "../../lib/useShortcut";
 import { useLibrary } from "../library/library";
 import { findDeck, pathOf } from "../library/tree";
-import { exercisesCount } from "../library/words";
 import { Card } from "./Card";
 import { current, finished, next, record, start, summarize, type Session } from "./session";
 import s from "./Session.module.css";
+import { t } from "../../i18n";
 
 type Load = { status: "loading" } | { status: "error" } | { status: "ready"; session: Session };
 
 /** Today's review, one exercise at a time, without the topic tree in the way. */
-/** Words that change with what the session reviews. */
-const WORDS = {
-  today: {
-    failed: "Не удалось собрать упражнения на сегодня.",
-    emptyTitle: "На сегодня всё повторено",
-    emptyText: "Новые упражнения появятся завтра или когда вы их добавите.",
-    doneTitle: "На сегодня всё",
-  },
-  deck: {
-    failed: "Не удалось собрать упражнения темы.",
-    emptyTitle: "В этой теме пока нет упражнений",
-    emptyText: "Добавьте упражнения или импортируйте их, и тему можно будет повторить целиком.",
-    doneTitle: "Тема повторена",
-  },
-  mistakes: {
-    failed: "Не удалось собрать ошибки.",
-    emptyTitle: "Ошибок не осталось",
-    emptyText: "Всё, что забылось за неделю, вы с тех пор вспомнили.",
-    doneTitle: "Ошибки разобраны",
-  },
-} as const;
-
 export function SessionRoute({ now, source }: { now: () => Date; source?: StudySource }) {
-  const words = WORDS[source?.type ?? "today"];
+  const words = t().session.sources[source?.type ?? "today"];
   const backend = useBackend();
   const { state, refresh } = useLibrary();
   const { go } = useNavigation();
@@ -84,14 +61,14 @@ export function SessionRoute({ now, source }: { now: () => Date; source?: StudyS
     return at
       ? pathOf(at.space, deckId)
           .map((d) => d.name)
-          .join(" › ")
+          .join(t().common.path)
       : "";
   };
 
   if (load.status === "loading")
     return (
       <p className={s.status} role="status">
-        Собираем упражнения…
+        {t().session.collecting}
       </p>
     );
   if (load.status === "error" || !session) {
@@ -99,7 +76,7 @@ export function SessionRoute({ now, source }: { now: () => Date; source?: StudyS
       <Centered>
         <p role="alert">{words.failed}</p>
         <Button variant="quiet" onClick={leave}>
-          Вернуться
+          {t().common.back}
         </Button>
       </Centered>
     );
@@ -110,7 +87,7 @@ export function SessionRoute({ now, source }: { now: () => Date; source?: StudyS
         <h1 className={s.doneTitle}>{words.emptyTitle}</h1>
         <p className={s.doneText}>{words.emptyText}</p>
         <Button autoFocus onClick={leave}>
-          Готово
+          {t().common.done}
         </Button>
       </Centered>
     );
@@ -125,10 +102,12 @@ export function SessionRoute({ now, source }: { now: () => Date; source?: StudyS
     <div className={s.screen}>
       <header className={s.bar}>
         <Button variant="quiet" shortcut="Esc" onClick={stop}>
-          Завершить
+          {t().session.finish}
         </Button>
-        <Progress value={session.position} max={session.cards.length} label="Сессия" />
-        <span className={s.count}>{`${session.position + 1} из ${session.cards.length}`}</span>
+        <Progress value={session.position} max={session.cards.length} label={t().session.label} />
+        <span className={s.count}>
+          {t().progress.of(session.position + 1, session.cards.length)}
+        </span>
       </header>
       <main className={s.stage}>
         <Card
@@ -168,17 +147,14 @@ function Summary({
   const byId = new Map<ExerciseId, QueueCard>(session.cards.map((c) => [c.exercise.id, c]));
   return (
     <Centered>
-      <h1 className={s.doneTitle}>{left ? "Повторение прервано" : title}</h1>
+      <h1 className={s.doneTitle}>{left ? t().session.interrupted : title}</h1>
       <p className={s.doneText}>
-        {exercisesCount(sum.exercises)} за {sum.minutes}{" "}
-        {plural(sum.minutes, "минуту", "минуты", "минут")}. С первого раза вспомнилось{" "}
-        {sum.firstTry} из {sum.exercises}.
-        {left > 0 && ` Ещё ${exercisesCount(left)} подождут до следующего раза.`}
+        {t().session.summary(sum.exercises, sum.minutes, sum.firstTry, left)}
       </p>
       {sum.forgotten.length > 0 && (
         <section className={s.forgotten} aria-labelledby="forgotten">
           <h2 id="forgotten" className={s.forgottenTitle}>
-            Забылось — вернётся скоро
+            {t().session.forgotten}
           </h2>
           <ul>
             {sum.forgotten.map((id) => {
@@ -189,7 +165,7 @@ function Summary({
         </section>
       )}
       <Button autoFocus onClick={onDone}>
-        Готово
+        {t().common.done}
       </Button>
     </Centered>
   );

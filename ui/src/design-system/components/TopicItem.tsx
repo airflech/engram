@@ -2,6 +2,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { palettes } from "../palette";
 import { retentionInk, retentionLabel, type Retention } from "../retention";
 import s from "./TopicItem.module.css";
+import { t } from "../../i18n";
 
 export interface TopicItemProps {
   name: string;
@@ -38,14 +39,14 @@ export function TopicItem({
       retention === null ? palettes.dark.text : retentionInk(retention, palettes.dark),
     "--depth": depth,
   } as CSSProperties;
-  const state = retention === null ? "новая" : retentionLabel(retention);
+  const state = retention === null ? t().retention.fresh : retentionLabel(retention);
   return (
     <li className={s.item} style={style} data-nested={depth > 0 ? "" : undefined}>
       <button
         type="button"
         className={s.button}
         aria-current={current ? "page" : undefined}
-        aria-label={`${name}: ${state}, на сегодня ${due}`}
+        aria-label={t().retention.topicItem(name, state, due)}
         onClick={onSelect}
       >
         <span className={s.name}>{name}</span>

@@ -4,6 +4,7 @@ import type { Stats } from "../../lib/bindings";
 import { useBackend } from "../../lib/backend";
 import { useLibrary } from "../library/library";
 import { StatsScreen } from "./StatsScreen";
+import { t } from "../../i18n";
 
 export function StatsRoute({ now }: { now: () => Date }) {
   const backend = useBackend();
@@ -22,8 +23,8 @@ export function StatsRoute({ now }: { now: () => Date }) {
     void load();
   }, [load]);
 
-  if (stats === "loading") return <p role="status">Считаем…</p>;
-  if (stats === "error") return <p role="alert">Не удалось посчитать статистику.</p>;
+  if (stats === "loading") return <p role="status">{t().stats.loading}</p>;
+  if (stats === "error") return <p role="alert">{t().stats.failed}</p>;
   return (
     <StatsScreen
       stats={stats}

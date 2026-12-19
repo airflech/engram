@@ -1,5 +1,6 @@
 import type { Route } from "../../app/navigation";
 import type { TodaySummary } from "../../lib/bindings";
+import { t } from "../../i18n";
 
 export interface Command {
   id: string;
@@ -37,21 +38,20 @@ export function commandsFor(
   extra: { backup?: () => void } = {},
 ): Command[] {
   const out: Command[] = [
-    { id: "today", title: "Сегодня", run: () => go({ name: "today" }) },
-    { id: "stats", title: "Статистика", run: () => go({ name: "stats" }) },
-    { id: "settings", title: "Настройки", run: () => go({ name: "settings" }) },
-    { id: "import", title: "Импортировать пакет", run: () => go({ name: "import" }) },
+    { id: "today", title: t().palette.today, run: () => go({ name: "today" }) },
+    { id: "stats", title: t().palette.stats, run: () => go({ name: "stats" }) },
+    { id: "settings", title: t().palette.settings, run: () => go({ name: "settings" }) },
+    { id: "import", title: t().palette.import, run: () => go({ name: "import" }) },
   ];
   if (summary.dueCount > 0)
-    out.unshift({ id: "start", title: "Начать повторение", run: () => go({ name: "session" }) });
+    out.unshift({ id: "start", title: t().palette.start, run: () => go({ name: "session" }) });
   if (summary.mistakes > 0)
     out.push({
       id: "mistakes",
-      title: "Разобрать ошибки",
+      title: t().palette.mistakes,
       run: () => go({ name: "session", source: { type: "mistakes" } }),
     });
-  if (extra.backup)
-    out.push({ id: "backup", title: "Сохранить копию библиотеки", run: extra.backup });
+  if (extra.backup) out.push({ id: "backup", title: t().palette.backup, run: extra.backup });
   for (const space of summary.spaces) {
     const names = new Map(space.decks.map((d) => [d.id, d]));
     for (const d of space.decks) {
@@ -61,18 +61,18 @@ export function commandsFor(
         if (!parent) break;
         path.splice(1, 0, parent.name);
       }
-      const hint = path.join(" › ");
+      const hint = path.join(t().common.path);
       out.push(
         { id: `deck-${d.id}`, title: d.name, hint, run: () => go({ name: "deck", deckId: d.id }) },
         {
           id: `add-${d.id}`,
-          title: `Добавить упражнение в «${d.name}»`,
+          title: t().palette.add(d.name),
           hint,
           run: () => go({ name: "new-exercise", deckId: d.id }),
         },
         {
           id: `exam-${d.id}`,
-          title: `Повторить всю тему «${d.name}»`,
+          title: t().palette.reviewAll(d.name),
           hint,
           run: () => go({ name: "session", source: { type: "deck", deckId: d.id } }),
         },

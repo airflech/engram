@@ -3,6 +3,7 @@ import { Kbd } from "../../design-system/components";
 import type { Command } from "./commands";
 import { search } from "./commands";
 import s from "./Palette.module.css";
+import { t } from "../../i18n";
 
 const SHOWN = 30;
 
@@ -49,7 +50,7 @@ export function CommandPalette({ open, commands, onClose }: CommandPaletteProps)
     <dialog
       ref={ref}
       className={s.palette}
-      aria-label="Палитра команд"
+      aria-label={t().palette.label}
       onCancel={(e) => {
         e.preventDefault();
         onClose();
@@ -63,12 +64,12 @@ export function CommandPalette({ open, commands, onClose }: CommandPaletteProps)
           <input
             className={s.input}
             role="combobox"
-            aria-label="Команда или тема"
+            aria-label={t().palette.input}
             aria-expanded="true"
             aria-controls={listId}
             aria-activedescendant={found.length ? `${listId}-${current}` : undefined}
             aria-autocomplete="list"
-            placeholder="Команда или тема…"
+            placeholder={t().palette.placeholder}
             ref={input}
             value={query}
             onChange={(e) => {
@@ -90,7 +91,7 @@ export function CommandPalette({ open, commands, onClose }: CommandPaletteProps)
             }}
           />
           {found.length ? (
-            <ul id={listId} role="listbox" aria-label="Найдено" className={s.list}>
+            <ul id={listId} role="listbox" aria-label={t().palette.found} className={s.list}>
               {found.map((c, i) => (
                 <li
                   key={c.id}
@@ -108,11 +109,12 @@ export function CommandPalette({ open, commands, onClose }: CommandPaletteProps)
             </ul>
           ) : (
             <p className={s.empty} role="status">
-              Ничего не нашлось. Попробуйте другое слово.
+              {t().palette.nothing}
             </p>
           )}
           <p className={s.keys}>
-            <Kbd>↑</Kbd> <Kbd>↓</Kbd> выбрать, <Kbd>Enter</Kbd> выполнить, <Kbd>Esc</Kbd> закрыть
+            <Kbd>↑</Kbd> <Kbd>↓</Kbd> {t().palette.keys[0]}, <Kbd>Enter</Kbd> {t().palette.keys[1]},{" "}
+            <Kbd>Esc</Kbd> {t().palette.keys[2]}
           </p>
         </>
       )}

@@ -1,17 +1,9 @@
 import { useState, type FormEvent } from "react";
 import { Button, TextField } from "../../design-system/components";
 import type { Stats } from "../../lib/bindings";
-import { exercisesWord } from "../today/model";
-import {
-  cellLabel,
-  daysInRow,
-  forecastDay,
-  forecastText,
-  headline,
-  recallText,
-  weeks,
-} from "./model";
+import { cellLabel, forecastDay, forecastText, headline, recallText, weeks } from "./model";
 import s from "./Stats.module.css";
+import { t } from "../../i18n";
 
 export interface StatsScreenProps {
   stats: Stats;
@@ -21,7 +13,7 @@ export interface StatsScreenProps {
   onGoal?: (goal: number) => Promise<void>;
 }
 
-const MONTH = new Intl.DateTimeFormat("ru-RU", { month: "short" });
+const month = (d: Date) => new Intl.DateTimeFormat(t().tag, { month: "short" }).format(d);
 
 export function StatsScreen({ stats, today, onMistakes, onGoal }: StatsScreenProps) {
   const grid = weeks(stats.activity, today);
@@ -32,33 +24,30 @@ export function StatsScreen({ stats, today, onMistakes, onGoal }: StatsScreenPro
     <div className={s.stats}>
       <h1 className={s.headline}>{headline(stats)}</h1>
       <p className={s.lead}>
-        {goal.streak > 0
-          ? `Вы занимаетесь ${daysInRow(goal.streak)}. `
-          : "Серия начнётся с первого ответа сегодня. "}
-        {stats.longestStreak > goal.streak &&
-          `Самая длинная серия — ${daysInRow(stats.longestStreak)}. `}
+        {goal.streak > 0 ? t().stats.streak(goal.streak) : t().stats.noStreak}
+        {stats.longestStreak > goal.streak && t().stats.longest(stats.longestStreak)}
         {recallText(stats.recall)}
       </p>
 
       <section className={s.section} aria-labelledby="activity-title">
         <h2 id="activity-title" className={s.title}>
-          Следы занятий
+          {t().stats.activity}
         </h2>
-        <p className={s.note}>Чем гуще клетка, тем больше вы повторили в тот день.</p>
+        <p className={s.note}>{t().stats.activityNote}</p>
         <div className={s.heatScroll}>
           <div className={s.months} aria-hidden="true">
             {grid.map((week, i) => {
               const first = week.find((c) => c !== null);
-              const label = first && first.date.getDate() <= 7 ? MONTH.format(first.date) : "";
+              const label = first && first.date.getDate() <= 7 ? month(first.date) : "";
               return <span key={i}>{label}</span>;
             })}
           </div>
           <div className={s.weekdays} aria-hidden="true">
-            {["пн", "", "ср", "", "пт", "", ""].map((d, i) => (
+            {t().stats.weekdays.map((d, i) => (
               <span key={i}>{d}</span>
             ))}
           </div>
-          <ol className={s.heat} aria-label="Ответы по дням за полгода">
+          <ol className={s.heat} aria-label={t().stats.activityList}>
             {grid.flat().map((cell, i) =>
               cell ? (
                 <li key={i} className={s.cell} data-level={cell.level} title={cellLabel(cell)}>
@@ -74,7 +63,7 @@ export function StatsScreen({ stats, today, onMistakes, onGoal }: StatsScreenPro
 
       <section className={s.section} aria-labelledby="forecast-title">
         <h2 id="forecast-title" className={s.title}>
-          Что вернётся на повторение
+          {t().stats.forecast}
         </h2>
         <p className={s.note}>{forecastText(stats.forecast)}</p>
         <ol className={s.forecast}>
@@ -87,9 +76,7 @@ export function StatsScreen({ stats, today, onMistakes, onGoal }: StatsScreenPro
                 data-zero={n ? undefined : ""}
               />
               <span className={s.dayName}>{forecastDay(i, today)}</span>
-              <span className={s.visuallyHidden}>
-                : {n} {exercisesWord(n)}
-              </span>
+              <span className={s.visuallyHidden}>: {t().count.exercises(n)}</span>
             </li>
           ))}
         </ol>
@@ -98,9 +85,9 @@ export function StatsScreen({ stats, today, onMistakes, onGoal }: StatsScreenPro
       {total > 0 && (
         <section className={s.section} aria-labelledby="maturity-title">
           <h2 id="maturity-title" className={s.title}>
-            Насколько прочно запомнено
+            {t().stats.maturity}
           </h2>
-          <p className={s.note}>Прочно — держится в памяти три недели и дольше.</p>
+          <p className={s.note}>{t().stats.maturityNote}</p>
           <div className={s.strata} aria-hidden="true">
             {(["mature", "young", "learning", "new"] as const).map((k) =>
               maturity[k] ? <span key={k} data-kind={k} style={{ flexGrow: maturity[k] }} /> : null,
@@ -109,10 +96,10 @@ export function StatsScreen({ stats, today, onMistakes, onGoal }: StatsScreenPro
           <dl className={s.legend}>
             {(
               [
-                ["mature", "Прочно"],
-                ["young", "Держится"],
-                ["learning", "Заучивается"],
-                ["new", "Не начато"],
+                ["mature", t().stats.mature],
+                ["young", t().stats.young],
+                ["learning", t().stats.learning],
+                ["new", t().stats.new],
               ] as const
             ).map(([k, label]) => (
               <div key={k} data-kind={k}>
@@ -126,20 +113,17 @@ export function StatsScreen({ stats, today, onMistakes, onGoal }: StatsScreenPro
 
       <section className={s.section} aria-labelledby="mistakes-title">
         <h2 id="mistakes-title" className={s.title}>
-          Работа над ошибками
+          {t().today.mistakes}
         </h2>
         {stats.mistakes > 0 ? (
           <>
-            <p className={s.note}>
-              За неделю забылось и ещё не вспомнилось: {stats.mistakes}{" "}
-              {exercisesWord(stats.mistakes)}.
-            </p>
+            <p className={s.note}>{t().stats.mistakesText(stats.mistakes)}</p>
             <Button className={s.action} onClick={onMistakes} disabled={!onMistakes}>
-              Разобрать ошибки
+              {t().today.fixMistakes}
             </Button>
           </>
         ) : (
-          <p className={s.note}>За неделю ошибок не осталось.</p>
+          <p className={s.note}>{t().stats.noMistakes}</p>
         )}
       </section>
 
@@ -164,7 +148,7 @@ function GoalForm({
     e.preventDefault();
     const n = Number(value.trim());
     if (!/^\d+$/.test(value.trim()) || n > 1000) {
-      setError("Введите число от 0 до 1000");
+      setError(t().stats.badGoal);
       return;
     }
     setError(undefined);
@@ -172,22 +156,18 @@ function GoalForm({
       await onGoal?.(n);
       setSaved(true);
     } catch {
-      setError("Не удалось сохранить цель");
+      setError(t().stats.goalFailed);
     }
   };
   return (
     <section className={s.section} aria-labelledby="goal-title">
       <h2 id="goal-title" className={s.title}>
-        Цель на день
+        {t().stats.goal}
       </h2>
-      <p className={s.note}>
-        {daily > 0
-          ? `Сегодня ${done} из ${daily} ответов. 0 выключает цель.`
-          : "Цель выключена. Укажите, сколько ответов в день хотите давать."}
-      </p>
+      <p className={s.note}>{t().stats.goalNote(done, daily)}</p>
       <form className={s.goal} onSubmit={(e) => void submit(e)} noValidate>
         <TextField
-          label="Ответов в день"
+          label={t().stats.perDay}
           inputMode="numeric"
           value={value}
           error={error}
@@ -197,12 +177,12 @@ function GoalForm({
           }}
         />
         <Button type="submit" variant="quiet" disabled={!onGoal}>
-          Сохранить цель
+          {t().stats.saveGoal}
         </Button>
       </form>
       {saved && (
         <p className={s.note} role="status">
-          Цель сохранена
+          {t().stats.goalSaved}
         </p>
       )}
     </section>

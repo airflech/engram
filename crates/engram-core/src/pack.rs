@@ -448,10 +448,24 @@ mod tests {
 
     #[test]
     fn the_example_for_ais_is_a_valid_pack() {
-        let prompt = include_str!("../../../docs/ai-prompt.md");
+        for (file, prompt) in [
+            (
+                "docs/ai-prompt.md",
+                include_str!("../../../docs/ai-prompt.md"),
+            ),
+            (
+                "docs/ai-prompt.en.md",
+                include_str!("../../../docs/ai-prompt.en.md"),
+            ),
+        ] {
+            check_example(file, prompt);
+        }
+    }
+
+    fn check_example(file: &str, prompt: &str) {
         let example = prompt.rsplit("```json").next().unwrap();
         let r = read(example).unwrap();
-        assert_eq!(r.issues, vec![], "docs/ai-prompt.md example");
+        assert_eq!(r.issues, vec![], "{file} example");
         assert_eq!(r.exercise_count(), 9);
         let kinds: std::collections::HashSet<_> = r
             .exercises()

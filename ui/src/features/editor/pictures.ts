@@ -3,6 +3,7 @@ import { ApiError } from "../../lib/api";
 import { useBackend } from "../../lib/backend";
 import type { MediaInfo } from "../../lib/bindings";
 import { insertAtCaret, pictureFiles, pictureMarkdown } from "../../lib/media";
+import { t } from "../../i18n";
 
 type Field = HTMLTextAreaElement | HTMLInputElement;
 
@@ -22,8 +23,8 @@ function caption(file: File): string {
 
 export function pictureProblem(error: unknown): string {
   return error instanceof ApiError && error.kind === "invalid"
-    ? "Эту картинку не добавить: подойдут PNG, JPEG, WebP или GIF до 10 МБ."
-    : "Не удалось добавить картинку. Попробуйте ещё раз.";
+    ? t().editor.badPicture
+    : t().editor.pictureFailed;
 }
 
 /**

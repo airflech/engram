@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import { retentionPercent, type Retention } from "../retention";
 import s from "./Trace.module.css";
+import { t } from "../../i18n";
 
 /**
  * The signature mark of the design: a stroke of ink that is solid as far as
@@ -12,7 +13,7 @@ export function Trace({ retention }: { retention: Retention }) {
     <div
       className={s.trace}
       role="img"
-      aria-label={`Вспомните с вероятностью ${retentionPercent(retention)}`}
+      aria-label={t().retention.chance(retentionPercent(retention))}
       style={{ "--solid": `${pct}%` } as CSSProperties}
     />
   );

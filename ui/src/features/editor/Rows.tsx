@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { moved } from "./draft";
 import s from "./Editor.module.css";
+import { t } from "../../i18n";
 
 export interface RowsProps<T> {
   items: readonly T[];
@@ -42,7 +43,7 @@ export function Rows<T>({
                   <button
                     type="button"
                     className={s.tool}
-                    aria-label={`Поднять ${noun} ${i + 1}`}
+                    aria-label={t().editor.rowUp(noun, i + 1)}
                     disabled={i === 0}
                     onClick={() => onChange(moved(items, i, i - 1))}
                   >
@@ -51,7 +52,7 @@ export function Rows<T>({
                   <button
                     type="button"
                     className={s.tool}
-                    aria-label={`Опустить ${noun} ${i + 1}`}
+                    aria-label={t().editor.rowDown(noun, i + 1)}
                     disabled={i === items.length - 1}
                     onClick={() => onChange(moved(items, i, i + 1))}
                   >
@@ -62,7 +63,7 @@ export function Rows<T>({
               <button
                 type="button"
                 className={s.tool}
-                aria-label={`Удалить ${noun} ${i + 1}`}
+                aria-label={t().editor.rowDelete(noun, i + 1)}
                 onClick={() => onChange(items.filter((_, j) => j !== i))}
               >
                 ×

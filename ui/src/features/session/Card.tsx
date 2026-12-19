@@ -26,49 +26,44 @@ import { ClozeQuestion, OptionsQuestion } from "./Questions";
 import { CategorizeQuestion, MatchingQuestion, OrderingQuestion } from "./Structured";
 import { AGAIN_WITHIN_MS, itemsOf, mixedOrder, shuffled } from "./session";
 import s from "./Session.module.css";
+import { t } from "../../i18n";
 
 /** Kinds the learner rates after seeing the answer; the rest are checked. */
 const SELF_RATED = new Set<Content["kind"]>(["flashcard", "free_recall", "image_occlusion"]);
 
-const CONFIDENCE = [
-  { value: "guess", label: "Угадываю" },
-  { value: "likely", label: "Скорее знаю" },
-  { value: "sure", label: "Точно знаю" },
-] as const satisfies readonly { value: Confidence; label: string }[];
+const confidenceOptions = () =>
+  (["guess", "likely", "sure"] as const).map((value) => ({
+    value,
+    label: t().session.confidence[value],
+  })) satisfies readonly { value: Confidence; label: string }[];
 
-const RATINGS: { rating: Rating; label: string }[] = [
-  { rating: "again", label: "Не вспомнил" },
-  { rating: "hard", label: "С трудом" },
-  { rating: "good", label: "Вспомнил" },
-  { rating: "easy", label: "Легко" },
-];
+const RATING_ORDER: readonly Rating[] = ["again", "hard", "good", "easy"];
+const ratings = () =>
+  RATING_ORDER.map((rating) => ({ rating, label: t().session.ratings[rating] }));
 
 function task(content: Content): string {
+  const w = t().session.task;
   switch (content.kind) {
     case "flashcard":
-      return "Вспомните ответ";
+      return w.recall;
     case "cloze":
-      return parseCloze(content.text).filter((x) => x.type === "gap").length > 1
-        ? "Вставьте пропуски"
-        : "Вставьте пропуск";
+      return parseCloze(content.text).filter((x) => x.type === "gap").length > 1 ? w.gaps : w.gap;
     case "multiple_choice":
-      return content.options.filter((o) => o.correct).length > 1
-        ? "Отметьте все верные ответы"
-        : "Выберите верный ответ";
+      return content.options.filter((o) => o.correct).length > 1 ? w.many : w.one;
     case "true_false":
-      return "Верно или неверно?";
+      return w.trueFalse;
     case "type_in":
-      return "Введите ответ";
+      return w.typed;
     case "ordering":
-      return "Расставьте по порядку";
+      return w.ordering;
     case "matching":
-      return "Сопоставьте пары";
+      return w.matching;
     case "categorize":
-      return "Разложите по группам";
+      return w.categorize;
     case "image_occlusion":
-      return "Назовите части под номерами";
+      return w.occlusion;
     case "free_recall":
-      return "Объясните своими словами";
+      return w.explain;
   }
 }
 
@@ -180,12 +175,12 @@ export function Card({ card, crumb, now, onAnswered, onNext }: CardProps) {
     if (!r) {
       setProblem(
         content.kind === "true_false"
-          ? "Выберите: верно или неверно"
+          ? t().session.needChoice.trueFalse
           : content.kind === "matching"
-            ? "Сопоставьте все пары"
+            ? t().session.needChoice.matching
             : content.kind === "categorize"
-              ? "Разложите все элементы по группам"
-              : "Выберите ответ",
+              ? t().session.needChoice.categorize
+              : t().session.needChoice.any,
       );
       return;
     }
@@ -199,7 +194,7 @@ export function Card({ card, crumb, now, onAnswered, onNext }: CardProps) {
       onAnswered(res, ms);
     } catch {
       setPhase("ask");
-      setProblem("Не удалось сохранить ответ. Попробуйте ещё раз.");
+      setProblem(t().session.saveFailed);
     }
   };
 
@@ -219,7 +214,7 @@ export function Card({ card, crumb, now, onAnswered, onNext }: CardProps) {
       onNext();
     } catch {
       setPhase("revealed");
-      setProblem("Не удалось сохранить ответ. Попробуйте ещё раз.");
+      setProblem(t().session.saveFailed);
     }
   };
 
@@ -235,7 +230,7 @@ export function Card({ card, crumb, now, onAnswered, onNext }: CardProps) {
         return;
       const n = Number(e.key) - 1;
       if (phase === "revealed") {
-        const r = RATINGS[n];
+        const r = ratings()[n];
         if (r) void rate(r.rating);
       } else if (phase === "ask" && content.kind === "true_false" && n < 2) {
         setTruth(n === 0);
@@ -290,8 +285,8 @@ export function Card({ card, crumb, now, onAnswered, onNext }: CardProps) {
             <Matter className={s.question} text={content.statement} />
             <OptionsQuestion
               options={[
-                { text: "Верно", correct: content.answer },
-                { text: "Неверно", correct: !content.answer },
+                { text: t().common.true, correct: content.answer },
+                { text: t().common.false, correct: !content.answer },
               ]}
               order={[0, 1]}
               multiple={false}
@@ -305,7 +300,7 @@ export function Card({ card, crumb, now, onAnswered, onNext }: CardProps) {
           <>
             <Matter className={s.question} text={content.prompt} />
             <TextField
-              label="Ваш ответ"
+              label={t().session.yourAnswer}
               matter
               autoFocus
               autoComplete="off"
@@ -313,7 +308,7 @@ export function Card({ card, crumb, now, onAnswered, onNext }: CardProps) {
               className={s.typed}
               value={texts[0] ?? ""}
               readOnly={checked}
-              hint={checked ? undefined : "Enter — проверить"}
+              hint={checked ? undefined : t().session.enterToCheck}
               onChange={(e) => setTexts([e.target.value])}
             />
           </>
@@ -322,7 +317,7 @@ export function Card({ card, crumb, now, onAnswered, onNext }: CardProps) {
           <>
             <Matter className={s.question} text={content.prompt} />
             <TextArea
-              label="Ваш ответ, если хотите записать"
+              label={t().session.yourAnswerOptional}
               matter
               rows={3}
               value={texts[0] ?? ""}
@@ -334,7 +329,7 @@ export function Card({ card, crumb, now, onAnswered, onNext }: CardProps) {
         {content.kind === "image_occlusion" && (
           <Occlusion
             src={mediaUrl(content.image)}
-            alt="Схема"
+            alt={t().occlusion.picture}
             regions={content.regions}
             reveal={revealed}
             className={s.picture}
@@ -380,11 +375,12 @@ export function Card({ card, crumb, now, onAnswered, onNext }: CardProps) {
           <p className={s.hint}>
             {hint ? (
               <>
-                Подсказка: <Matter inline text={ex.hint} />
+                {t().session.hintIs}
+                <Matter inline text={ex.hint} />
               </>
             ) : (
               <button type="button" className={s.hintButton} onClick={() => setHint(true)}>
-                Подсказка <Kbd>H</Kbd>
+                {t().common.hint} <Kbd>H</Kbd>
               </button>
             )}
           </p>
@@ -393,8 +389,8 @@ export function Card({ card, crumb, now, onAnswered, onNext }: CardProps) {
         {!self && phase !== "checked" && (
           <div className={s.confidence}>
             <Choice
-              label="Насколько уверены?"
-              options={CONFIDENCE}
+              label={t().session.howSure}
+              options={confidenceOptions()}
               value={confidence}
               onChange={setConfidence}
             />
@@ -409,8 +405,8 @@ export function Card({ card, crumb, now, onAnswered, onNext }: CardProps) {
 
         {phase === "ask" || (phase === "busy" && !self) ? (
           self ? (
-            <Button className={s.primary} shortcut="Пробел" autoFocus onClick={reveal}>
-              Показать ответ
+            <Button className={s.primary} shortcut={t().session.space} autoFocus onClick={reveal}>
+              {t().session.reveal}
             </Button>
           ) : (
             <Button
@@ -419,7 +415,7 @@ export function Card({ card, crumb, now, onAnswered, onNext }: CardProps) {
               shortcut="Enter"
               disabled={phase === "busy"}
             >
-              Проверить
+              {t().common.check}
             </Button>
           )
         ) : null}
@@ -436,11 +432,11 @@ export function Card({ card, crumb, now, onAnswered, onNext }: CardProps) {
       )}
 
       {revealed && (
-        <section className={s.feedback} aria-label="Ответ">
+        <section className={s.feedback} aria-label={t().session.answer}>
           <Revealed content={content} reversed={reversed} />
           {ex.explanation && <Matter className={s.explanation} text={ex.explanation} />}
-          <div className={s.ratings} role="group" aria-label="Как вспомнилось?">
-            {RATINGS.map((r, i) => {
+          <div className={s.ratings} role="group" aria-label={t().session.howWell}>
+            {ratings().map((r, i) => {
               const seconds = intervals.find((x) => x.rating === r.rating)?.seconds;
               return (
                 <button
@@ -467,8 +463,6 @@ export function Card({ card, crumb, now, onAnswered, onNext }: CardProps) {
   );
 }
 
-const VERDICT = { correct: "Верно", almost_correct: "Почти верно", incorrect: "Неверно" } as const;
-
 function Feedback({
   content,
   result,
@@ -486,31 +480,27 @@ function Feedback({
   const verdict = outcome?.verdict ?? "correct";
   const wait = new Date(result.nextDue).getTime() - now().getTime();
   const parts =
-    outcome && outcome.total > 1 ? `, верно ${outcome.correct} из ${outcome.total}` : "";
+    outcome && outcome.total > 1 ? t().session.partly(outcome.correct, outcome.total) : "";
   return (
-    <section className={s.feedback} aria-label="Результат">
+    <section className={s.feedback} aria-label={t().session.result}>
       <div>
         <p className={s.verdict} data-verdict={verdict} role="status">
-          {VERDICT[verdict]}
+          {t().session.verdict[verdict]}
           {parts}
         </p>
         {content.kind === "type_in" && verdict !== "correct" && (
           <p className={s.expected}>
-            {verdict === "almost_correct"
-              ? "Засчитано, но правильно пишется: "
-              : "Правильный ответ: "}
+            {verdict === "almost_correct" ? t().session.acceptedSpelling : t().session.rightAnswer}
             <Matter inline text={content.answers[0] ?? ""} />
           </p>
         )}
         {explanation && <Matter className={s.explanation} text={explanation} />}
         <p className={s.when}>
-          {wait < AGAIN_WITHIN_MS
-            ? "Вернётся через несколько минут, в этой же сессии."
-            : `Следующий раз — через ${inWords(wait / 1000)}.`}
+          {wait < AGAIN_WITHIN_MS ? t().session.comesBack : t().session.next(inWords(wait / 1000))}
         </p>
       </div>
       <Button variant="graphite" shortcut="Enter" autoFocus onClick={onNext}>
-        Дальше
+        {t().session.continue}
       </Button>
     </section>
   );
@@ -523,7 +513,7 @@ function Revealed({ content, reversed }: { content: Content; reversed: boolean }
     case "free_recall":
       return (
         <div>
-          <p className={s.answerLabel}>Образец ответа</p>
+          <p className={s.answerLabel}>{t().session.model}</p>
           <Matter className={s.answer} text={content.reference} />
         </div>
       );

@@ -6,6 +6,7 @@ import { useShortcut } from "../../lib/useShortcut";
 import { OcclusionEditor } from "./OcclusionEditor";
 import { Rows } from "./Rows";
 import s from "./Editor.module.css";
+import { t } from "../../i18n";
 
 export interface ContentFormProps {
   content: Content;
@@ -16,8 +17,7 @@ export interface ContentFormProps {
   upload: (file: File) => Promise<MediaInfo | null>;
 }
 
-const MD_HINT =
-  "Можно Markdown, формулы $a^2 + b^2 = c^2$ и картинки: вставьте или перетащите файл";
+const mdHint = () => t().editor.matterHint;
 
 /** Fields of one exercise kind. */
 export function ContentForm({ content, onChange, errors, upload }: ContentFormProps) {
@@ -27,15 +27,15 @@ export function ContentForm({ content, onChange, errors, upload }: ContentFormPr
       return (
         <>
           <TextArea
-            label="Вопрос"
+            label={t().editor.question}
             matter
             value={content.front}
             error={e("front")}
-            hint={MD_HINT}
+            hint={mdHint()}
             onChange={(ev) => onChange({ ...content, front: ev.target.value })}
           />
           <TextArea
-            label="Ответ"
+            label={t().editor.answer}
             matter
             value={content.back}
             error={e("back")}
@@ -45,7 +45,7 @@ export function ContentForm({ content, onChange, errors, upload }: ContentFormPr
             checked={content.reversible}
             onChange={(ev) => onChange({ ...content, reversible: ev.target.checked })}
           >
-            Спрашивать и наоборот: по ответу вспомнить вопрос
+            {t().editor.reverse}
           </Checkbox>
         </>
       );
@@ -55,25 +55,25 @@ export function ContentForm({ content, onChange, errors, upload }: ContentFormPr
       return (
         <>
           <Prompt content={content} onChange={onChange} error={e("prompt")} />
-          <Group label="Варианты" help="Отметьте все верные. При показе варианты перемешаются.">
+          <Group label={t().editor.options} help={t().editor.optionsHelp}>
             <Rows
               items={content.options}
               onChange={(options) => onChange({ ...content, options })}
               blank={() => ({ text: "", correct: false })}
-              addLabel="Добавить вариант"
-              noun="вариант"
+              addLabel={t().editor.addOption}
+              noun={t().editor.optionNoun}
               error={e("options")}
               render={(o, update, n) => (
                 <div className={s.option}>
                   <Checkbox
                     checked={o.correct}
                     onChange={(ev) => update({ ...o, correct: ev.target.checked })}
-                    aria-label={`Вариант ${n} верный`}
+                    aria-label={t().editor.optionCorrect(n)}
                   >
-                    <span className={s.visuallyHidden}>Верный</span>
+                    <span className={s.visuallyHidden}>{t().editor.correct}</span>
                   </Checkbox>
                   <TextField
-                    label={`Вариант ${n}`}
+                    label={t().editor.option(n)}
                     matter
                     value={o.text}
                     error={e(`options[${n - 1}].text`)}
@@ -89,19 +89,19 @@ export function ContentForm({ content, onChange, errors, upload }: ContentFormPr
       return (
         <>
           <TextArea
-            label="Утверждение"
+            label={t().editor.statement}
             matter
             value={content.statement}
             error={e("statement")}
-            hint={MD_HINT}
+            hint={mdHint()}
             onChange={(ev) => onChange({ ...content, statement: ev.target.value })}
           />
           <Choice
-            label="Это утверждение"
+            label={t().editor.thisStatement}
             value={content.answer ? "true" : "false"}
             options={[
-              { value: "true", label: "Верно" },
-              { value: "false", label: "Неверно" },
+              { value: "true", label: t().common.true },
+              { value: "false", label: t().common.false },
             ]}
             onChange={(v) => onChange({ ...content, answer: v === "true" })}
           />
@@ -111,20 +111,17 @@ export function ContentForm({ content, onChange, errors, upload }: ContentFormPr
       return (
         <>
           <Prompt content={content} onChange={onChange} error={e("prompt")} />
-          <Group
-            label="Принимаемые ответы"
-            help="Первый показывается как эталон. Регистр, ё и знаки препинания не важны, мелкие опечатки прощаются."
-          >
+          <Group label={t().editor.accepted} help={t().editor.acceptedHelp}>
             <Rows
               items={content.answers}
               onChange={(answers) => onChange({ ...content, answers })}
               blank={() => ""}
-              addLabel="Добавить другое написание"
-              noun="ответ"
+              addLabel={t().editor.addSpelling}
+              noun={t().editor.answerNoun}
               error={e("answers")}
               render={(a, update, n) => (
                 <TextField
-                  label={n === 1 ? "Ответ" : `Ещё вариант ${n - 1}`}
+                  label={n === 1 ? t().editor.answer : t().editor.otherSpelling(n - 1)}
                   matter
                   value={a}
                   error={e(`answers[${n - 1}]`)}
@@ -138,14 +135,19 @@ export function ContentForm({ content, onChange, errors, upload }: ContentFormPr
     case "ordering":
       return (
         <>
-          <Prompt content={content} onChange={onChange} error={e("prompt")} label="Задание" />
-          <Group label="Элементы в правильном порядке" help="При показе они перемешаются.">
+          <Prompt
+            content={content}
+            onChange={onChange}
+            error={e("prompt")}
+            label={t().editor.task}
+          />
+          <Group label={t().editor.inOrder} help={t().editor.shuffled}>
             <Rows
               items={content.items}
               onChange={(items) => onChange({ ...content, items })}
               blank={() => ""}
-              addLabel="Добавить элемент"
-              noun="элемент"
+              addLabel={t().editor.addItem}
+              noun={t().editor.itemNoun}
               reorder
               error={e("items")}
               render={(x, update, n) => (
@@ -164,26 +166,31 @@ export function ContentForm({ content, onChange, errors, upload }: ContentFormPr
     case "matching":
       return (
         <>
-          <Prompt content={content} onChange={onChange} error={e("prompt")} label="Задание" />
-          <Group label="Пары" help="Правая колонка перемешается при показе.">
+          <Prompt
+            content={content}
+            onChange={onChange}
+            error={e("prompt")}
+            label={t().editor.task}
+          />
+          <Group label={t().editor.pairs} help={t().editor.pairsHelp}>
             <Rows
               items={content.pairs}
               onChange={(pairs) => onChange({ ...content, pairs })}
               blank={() => ({ left: "", right: "" })}
-              addLabel="Добавить пару"
-              noun="пару"
+              addLabel={t().editor.addPair}
+              noun={t().editor.pairNoun}
               error={e("pairs")}
               render={(p, update, n) => (
                 <div className={s.pair}>
                   <TextField
-                    label={`Понятие ${n}`}
+                    label={t().editor.term(n)}
                     matter
                     value={p.left}
                     error={e(`pairs[${n - 1}].left`)}
                     onChange={(ev) => update({ ...p, left: ev.target.value })}
                   />
                   <TextField
-                    label="Соответствие"
+                    label={t().editor.match}
                     matter
                     value={p.right}
                     error={e(`pairs[${n - 1}].right`)}
@@ -198,17 +205,19 @@ export function ContentForm({ content, onChange, errors, upload }: ContentFormPr
     case "categorize":
       return (
         <>
-          <Prompt content={content} onChange={onChange} error={e("prompt")} label="Задание" />
-          <Group
-            label="Группы"
-            help="Элементы всех групп перемешаются, их нужно будет разложить обратно."
-          >
+          <Prompt
+            content={content}
+            onChange={onChange}
+            error={e("prompt")}
+            label={t().editor.task}
+          />
+          <Group label={t().editor.groups} help={t().editor.groupsHelp}>
             <Rows
               items={content.categories}
               onChange={(categories) => onChange({ ...content, categories })}
               blank={() => ({ name: "", items: [""] })}
-              addLabel="Добавить группу"
-              noun="группу"
+              addLabel={t().editor.addGroup}
+              noun={t().editor.groupNoun}
               error={e("categories")}
               render={(c, update, n) => {
                 const i = n - 1;
@@ -222,13 +231,13 @@ export function ContentForm({ content, onChange, errors, upload }: ContentFormPr
                 return (
                   <div className={s.category}>
                     <TextField
-                      label={`Группа ${n}`}
+                      label={t().editor.group(n)}
                       value={c.name}
                       error={e(`categories[${i}].name`)}
                       onChange={(ev) => update({ ...c, name: ev.target.value })}
                     />
                     <TextArea
-                      label="Элементы, по одному в строке"
+                      label={t().editor.groupItems}
                       matter
                       value={c.items.join("\n")}
                       error={itemErrors.length ? itemErrors.join("; ") : undefined}
@@ -246,12 +255,12 @@ export function ContentForm({ content, onChange, errors, upload }: ContentFormPr
         <>
           <Prompt content={content} onChange={onChange} error={e("prompt")} />
           <TextArea
-            label="Образец ответа"
+            label={t().editor.model}
             matter
             rows={4}
             value={content.reference}
             error={e("reference")}
-            hint="С ним ответ сравнят после попытки своими словами."
+            hint={t().editor.modelHint}
             onChange={(ev) => onChange({ ...content, reference: ev.target.value })}
           />
         </>
@@ -269,7 +278,7 @@ function Prompt<C extends WithPrompt>({
   content,
   onChange,
   error,
-  label = "Вопрос",
+  label,
 }: {
   content: C;
   onChange: (c: C) => void;
@@ -278,11 +287,11 @@ function Prompt<C extends WithPrompt>({
 }) {
   return (
     <TextArea
-      label={label}
+      label={label ?? t().editor.question}
       matter
       value={content.prompt}
       error={error}
-      hint={MD_HINT}
+      hint={mdHint()}
       onChange={(ev) => onChange({ ...content, prompt: ev.target.value })}
     />
   );
@@ -341,12 +350,12 @@ function ClozeField({
   return (
     <div ref={area} className={s.cloze}>
       <TextArea
-        label="Текст с пропусками"
+        label={t().editor.cloze}
         matter
         rows={4}
         value={content.text}
         error={error}
-        hint="Пропуск пишется как {{слово}} или {{c1::слово::подсказка}}. Выделите слово и нажмите ⌘K или Ctrl+K."
+        hint={t().editor.clozeHint}
         onChange={(ev) => onChange({ ...content, text: ev.target.value })}
       />
       <button
@@ -355,7 +364,7 @@ function ClozeField({
         onMouseDown={(ev) => ev.preventDefault()}
         onClick={makeGap}
       >
-        Сделать выделенное пропуском
+        {t().editor.makeGap}
       </button>
     </div>
   );

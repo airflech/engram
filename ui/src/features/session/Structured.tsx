@@ -3,8 +3,7 @@ import { Choice, Matter } from "../../design-system/components";
 import type { Category, Pair } from "../../lib/bindings";
 import { itemsOf, moved } from "./session";
 import s from "./Session.module.css";
-
-const ordinal = (n: number) => `${n}-м`;
+import { t } from "../../i18n";
 
 /**
  * Items to put in order: drag a row by its handle, or move it with the
@@ -72,7 +71,7 @@ export function OrderingQuestion({
   };
 
   return (
-    <ol className={s.sortable} aria-label="Порядок">
+    <ol className={s.sortable} aria-label={t().session.order}>
       {order.map((item, pos) => {
         const text = items[item] ?? "";
         const state = checked ? (item === pos ? "right" : "wrong") : undefined;
@@ -92,7 +91,7 @@ export function OrderingQuestion({
                 className={s.handle}
                 aria-hidden
                 onPointerDown={(e) => startDrag(e, item)}
-                title="Перетащите"
+                title={t().session.drag}
               >
                 ⋮⋮
               </span>
@@ -103,7 +102,7 @@ export function OrderingQuestion({
             <Matter inline text={text} />
             {checked ? (
               <span className={s.mark}>
-                {state === "right" ? "на месте" : `должно быть ${ordinal(item + 1)}`}
+                {state === "right" ? t().session.inPlace : t().session.shouldBe(item + 1)}
               </span>
             ) : (
               <span className={s.moves}>
@@ -118,7 +117,7 @@ export function OrderingQuestion({
                       else buttons.current.delete(k);
                     }}
                     disabled={pos + by < 0 || pos + by >= order.length}
-                    aria-label={`${by < 0 ? "Выше" : "Ниже"}: ${text}`}
+                    aria-label={by < 0 ? t().session.up(text) : t().session.down(text)}
                     onClick={() => step(pos, by)}
                   >
                     {by < 0 ? "↑" : "↓"}
@@ -167,9 +166,9 @@ export function MatchingQuestion({
   return (
     <div className={s.matching}>
       <p className={s.visuallyHidden} id="matching-help">
-        Выберите строку слева, затем подходящий вариант справа.
+        {t().session.matchHelp}
       </p>
-      <ul className={s.matchLeft} aria-label="Что сопоставить">
+      <ul className={s.matchLeft} aria-label={t().session.toMatch}>
         {pairs.map((p, i) => {
           const pick = chosen[i];
           const right = pick === null || pick === undefined ? null : pairs[pick];
@@ -194,7 +193,7 @@ export function MatchingQuestion({
                 </span>
                 {checked && state === "wrong" && (
                   <span className={s.matchFix}>
-                    верно: <Matter inline text={p.right} />
+                    {t().session.rightIs} <Matter inline text={p.right} />
                   </span>
                 )}
               </button>
@@ -203,7 +202,7 @@ export function MatchingQuestion({
         })}
       </ul>
       {!checked && (
-        <ul className={s.matchRight} aria-label="Варианты">
+        <ul className={s.matchRight} aria-label={t().session.variants}>
           {rightOrder.map((r) => {
             const holder = chosen.indexOf(r);
             const pair = pairs[r];
@@ -217,7 +216,7 @@ export function MatchingQuestion({
                   onClick={() => assign(r)}
                   aria-label={
                     holder >= 0
-                      ? `${pair.right} (уже к «${pairs[holder]?.left ?? ""}»)`
+                      ? t().session.taken(pair.right, pairs[holder]?.left ?? "")
                       : pair.right
                   }
                 >
@@ -255,7 +254,7 @@ export function CategorizeQuestion({
   const items = itemsOf(categories);
   const options = categories.map((c, i) => ({ value: String(i), label: c.name }));
   return (
-    <ul className={s.groups} aria-label="Элементы">
+    <ul className={s.groups} aria-label={t().session.items}>
       {itemOrder.map((i) => {
         const item = items[i];
         if (!item) return null;
@@ -270,8 +269,8 @@ export function CategorizeQuestion({
                   categories[item.category]?.name
                 ) : (
                   <>
-                    {at !== null && at !== undefined && <s>{categories[at]?.name}</s>} верно:{" "}
-                    {categories[item.category]?.name}
+                    {at !== null && at !== undefined && <s>{categories[at]?.name}</s>}{" "}
+                    {t().session.rightIs} {categories[item.category]?.name}
                   </>
                 )}
               </span>

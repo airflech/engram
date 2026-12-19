@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { Region } from "../../lib/bindings";
 import s from "./Occlusion.module.css";
 import { regionStyle } from "./regionStyle";
+import { t } from "../../i18n";
 
 export interface OcclusionProps {
   src: string;
@@ -27,7 +28,7 @@ export function Occlusion({
   return (
     <figure className={[s.root, className].filter(Boolean).join(" ")}>
       <img className={s.picture} src={src} alt={alt} draggable={false} />
-      <ol className={s.masks} aria-label={reveal ? "Подписи" : "Скрытые подписи"}>
+      <ol className={s.masks} aria-label={reveal ? t().occlusion.labels : t().occlusion.hidden}>
         {regions.map((r, i) => (
           <li
             key={i}

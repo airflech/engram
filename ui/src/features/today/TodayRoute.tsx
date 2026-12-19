@@ -7,6 +7,7 @@ import { nameError } from "../library/messages";
 import { toTodayView } from "./model";
 import { TodayEmpty, TodayScreen } from "./TodayScreen";
 import s from "./TodayScreen.module.css";
+import { t } from "../../i18n";
 
 /** Today: what to review, or how to start when the library is empty. */
 export function TodayRoute({ now }: { now: () => Date }) {
@@ -44,9 +45,8 @@ function FirstTopic({ onCancel }: { onCancel: () => void }) {
 
   const submit = async () => {
     const missing = {
-      ...(!existing &&
-        !space.trim() && { space: "Назовите пространство: курс, предмет или экзамен" }),
-      ...(!topic.trim() && { topic: "Назовите первую тему" }),
+      ...(!existing && !space.trim() && { space: t().today.nameSpace }),
+      ...(!topic.trim() && { topic: t().today.nameTopic }),
     };
     setErrors(missing);
     if (Object.keys(missing).length) return;
@@ -78,17 +78,15 @@ function FirstTopic({ onCancel }: { onCancel: () => void }) {
         void submit();
       }}
     >
-      <h1 className={s.headline}>Первая тема</h1>
-      <p className={s.lead}>
-        Пространство объединяет темы одного курса или экзамена. Темы можно вкладывать друг в друга.
-      </p>
+      <h1 className={s.headline}>{t().today.firstTopic}</h1>
+      <p className={s.lead}>{t().today.firstTopicLead}</p>
       <div className={s.form}>
         {existing ? (
-          <p className={s.note}>Пространство: {existing.name}</p>
+          <p className={s.note}>{t().today.spaceIs(existing.name)}</p>
         ) : (
           <TextField
-            label="Пространство"
-            placeholder="Например, «Анатомия, 2 курс»"
+            label={t().today.space}
+            placeholder={t().today.spacePlaceholder}
             value={space}
             error={errors.space}
             onChange={(e) => setSpace(e.target.value)}
@@ -96,8 +94,8 @@ function FirstTopic({ onCancel }: { onCancel: () => void }) {
           />
         )}
         <TextField
-          label="Тема"
-          placeholder="Например, «Кости черепа»"
+          label={t().today.topic}
+          placeholder={t().today.topicPlaceholder}
           value={topic}
           error={errors.topic}
           onChange={(e) => setTopic(e.target.value)}
@@ -106,10 +104,10 @@ function FirstTopic({ onCancel }: { onCancel: () => void }) {
       </div>
       <div className={s.actions}>
         <Button type="submit" disabled={busy}>
-          Создать
+          {t().common.create}
         </Button>
         <Button variant="quiet" onClick={onCancel}>
-          Отмена
+          {t().common.cancel}
         </Button>
       </div>
     </form>

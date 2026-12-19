@@ -1,4 +1,4 @@
-import { plural } from "./plural";
+import { t } from "../i18n";
 
 const MINUTE = 60;
 const HOUR = 60 * MINUTE;
@@ -9,32 +9,31 @@ export function inWords(seconds: number): string {
   const s = Math.max(0, seconds);
   if (s < HOUR) {
     const n = Math.max(1, Math.round(s / MINUTE));
-    return `${n} ${plural(n, "минута", "минуты", "минут")}`;
+    return t().count.minutes(n);
   }
   if (s < DAY) {
     const n = Math.round(s / HOUR);
-    return `${n} ${plural(n, "час", "часа", "часов")}`;
+    return t().count.hours(n);
   }
   if (s < 30 * DAY) {
     const n = Math.round(s / DAY);
-    return `${n} ${plural(n, "день", "дня", "дней")}`;
+    return t().count.days(n);
   }
   if (s < 365 * DAY) {
     const n = Math.round(s / (30 * DAY));
-    return `${n} ${plural(n, "месяц", "месяца", "месяцев")}`;
+    return t().count.months(n);
   }
   const n = Math.round((s / (365 * DAY)) * 10) / 10;
-  return Number.isInteger(n)
-    ? `${n} ${plural(n, "год", "года", "лет")}`
-    : `${String(n).replace(".", ",")} года`;
+  return t().count.years(n);
 }
 
 /** Short form for a button: "1 мин", "6 мин", "3 ч", "4 дн", "2 мес", "1,5 г". */
 export function short(seconds: number): string {
   const s = Math.max(0, seconds);
-  if (s < HOUR) return `${Math.max(1, Math.round(s / MINUTE))} мин`;
-  if (s < DAY) return `${Math.round(s / HOUR)} ч`;
-  if (s < 30 * DAY) return `${Math.round(s / DAY)} дн`;
-  if (s < 365 * DAY) return `${Math.round(s / (30 * DAY))} мес`;
-  return `${String(Math.round((s / (365 * DAY)) * 10) / 10).replace(".", ",")} г`;
+  const w = t().short;
+  if (s < HOUR) return w.minutes(Math.max(1, Math.round(s / MINUTE)));
+  if (s < DAY) return w.hours(Math.round(s / HOUR));
+  if (s < 30 * DAY) return w.days(Math.round(s / DAY));
+  if (s < 365 * DAY) return w.months(Math.round(s / (30 * DAY)));
+  return w.years(Math.round((s / (365 * DAY)) * 10) / 10);
 }

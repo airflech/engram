@@ -3,6 +3,7 @@ import type { Content } from "../../lib/bindings";
 import { blanked, parseCloze } from "../../lib/cloze";
 import { useMediaUrl } from "../../lib/mediaUrl";
 import s from "./Editor.module.css";
+import { t } from "../../i18n";
 
 /** How the learner will see the exercise, and the answer revealed after. */
 export function Preview({
@@ -15,17 +16,18 @@ export function Preview({
   explanation: string;
 }) {
   return (
-    <aside className={s.preview} aria-label="Предпросмотр">
-      <p className={s.previewLabel}>Так увидит ученик</p>
+    <aside className={s.preview} aria-label={t().editor.preview}>
+      <p className={s.previewLabel}>{t().editor.asSeen}</p>
       <div className={s.card}>
         <Question content={content} />
         {hint.trim() && (
           <p className={s.previewHint}>
-            Подсказка: <Matter inline text={hint} />
+            {t().session.hintIs}
+            <Matter inline text={hint} />
           </p>
         )}
       </div>
-      <p className={s.previewLabel}>После ответа</p>
+      <p className={s.previewLabel}>{t().editor.afterAnswer}</p>
       <div className={s.card}>
         <Answer content={content} />
         {explanation.trim() && <Matter className={s.explanation} text={explanation} />}
@@ -34,7 +36,7 @@ export function Preview({
   );
 }
 
-const Empty = () => <p className={s.placeholder}>Здесь появится текст упражнения</p>;
+const Empty = () => <p className={s.placeholder}>{t().editor.previewEmpty}</p>;
 const or = (text: string) =>
   text.trim() ? <Matter className={s.question} text={text} /> : <Empty />;
 
@@ -48,7 +50,7 @@ function Question({ content }: { content: Content }) {
       return (
         <>
           {or(content.statement)}
-          <p className={s.previewMeta}>Верно или неверно?</p>
+          <p className={s.previewMeta}>{t().session.task.trueFalse}</p>
         </>
       );
     case "multiple_choice":
@@ -86,7 +88,7 @@ function Question({ content }: { content: Content }) {
         <>
           {or(content.prompt)}
           <p className={s.previewMeta}>
-            Группы:{" "}
+            {t().editor.groupsPreview}{" "}
             {content.categories
               .map((c) => c.name.trim())
               .filter(Boolean)
@@ -110,7 +112,7 @@ function Answer({ content }: { content: Content }) {
       return gaps.length ? <List items={gaps} ordered /> : <Empty />;
     }
     case "true_false":
-      return <p className={s.question}>{content.answer ? "Верно" : "Неверно"}</p>;
+      return <p className={s.question}>{content.answer ? t().common.true : t().common.false}</p>;
     case "multiple_choice":
       return (
         <List
@@ -169,12 +171,12 @@ function Picture({
     <>
       <Occlusion
         src={mediaUrl(content.image)}
-        alt="Схема"
+        alt={t().occlusion.picture}
         regions={content.regions}
         reveal={reveal}
       />
       {!reveal && content.regions.length > 0 && (
-        <p className={s.previewMeta}>Назовите части под номерами</p>
+        <p className={s.previewMeta}>{t().editor.nameParts}</p>
       )}
     </>
   );

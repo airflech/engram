@@ -21,6 +21,7 @@ import { Preview } from "./Preview";
 import { usePictures } from "./pictures";
 import { TagInput } from "./TagInput";
 import s from "./Editor.module.css";
+import { t } from "../../i18n";
 
 const PLACED =
   /^(front|back|text|prompt|statement|reference|hint|explanation|options|answers|items|pairs|categories|image|regions)(\[|$)/;
@@ -99,15 +100,12 @@ export function ExerciseEditor({ deckId, exerciseId }: ExerciseEditorProps) {
         setErrors(issuesByPath(error.issues));
         const unplaced = error.issues.filter((i) => !PLACED.test(i.path));
         setProblem(
-          [
-            "Не сохранено: исправьте отмеченные поля.",
-            ...unplaced.map((i) => `${i.path}: ${i.message}`),
-          ].join(" "),
+          [t().editor.notSavedFields, ...unplaced.map((i) => `${i.path}: ${i.message}`)].join(" "),
         );
       } else if (error instanceof ApiError && error.kind === "not_found") {
-        setProblem("Не сохранено: тему или упражнение уже удалили.");
+        setProblem(t().editor.notSavedGone);
       } else {
-        setProblem("Не удалось сохранить. Попробуйте ещё раз.");
+        setProblem(t().editor.saveFailed);
       }
     } finally {
       setBusy(false);
@@ -116,13 +114,13 @@ export function ExerciseEditor({ deckId, exerciseId }: ExerciseEditorProps) {
 
   useShortcut("Enter", () => void save("deck"), { mod: true, enabled: load.status === "ready" });
 
-  if (load.status === "loading") return <p role="status">Открываем упражнение…</p>;
+  if (load.status === "loading") return <p role="status">{t().editor.opening}</p>;
   if (load.status === "missing") {
     return (
       <div className={s.editor}>
-        <h1 className={s.title}>Упражнения больше нет</h1>
+        <h1 className={s.title}>{t().editor.goneTitle}</h1>
         <Button variant="quiet" onClick={backToDeck}>
-          Вернуться к теме
+          {t().editor.backToTopic}
         </Button>
       </div>
     );
@@ -145,13 +143,13 @@ export function ExerciseEditor({ deckId, exerciseId }: ExerciseEditorProps) {
         }}
       >
         <button type="button" className={s.back} onClick={backToDeck}>
-          ← {located?.deck.name ?? "Тема"}
+          ← {located?.deck.name ?? t().editor.topic}
         </button>
-        <h1 className={s.title}>{isNew ? "Новое упражнение" : kindLabel(content.kind)}</h1>
+        <h1 className={s.title}>{isNew ? t().editor.newTitle : kindLabel(content.kind)}</h1>
 
         {isNew && (
           <fieldset className={s.kinds}>
-            <legend className={s.groupLabel}>Тип</legend>
+            <legend className={s.groupLabel}>{t().editor.kind}</legend>
             {KINDS.filter((k) => k.available).map((k) => (
               <label key={k.kind} className={s.kind}>
                 <input
@@ -170,7 +168,7 @@ export function ExerciseEditor({ deckId, exerciseId }: ExerciseEditorProps) {
 
         {saved && (
           <p className={s.saved} role="status">
-            Сохранено. Можно писать следующее.
+            {t().editor.savedNext}
           </p>
         )}
 
@@ -184,21 +182,21 @@ export function ExerciseEditor({ deckId, exerciseId }: ExerciseEditorProps) {
         </div>
 
         <details className={s.more} open={Boolean(hint || explanation) || undefined}>
-          <summary className={s.moreSummary}>Подсказка и объяснение</summary>
+          <summary className={s.moreSummary}>{t().editor.more}</summary>
           <div className={s.fields}>
             <TextField
-              label="Подсказка"
+              label={t().editor.hint}
               value={hint}
               error={errors.hint}
-              hint="по запросу"
+              hint={t().editor.onRequest}
               onChange={(e) => setHint(e.target.value)}
             />
             <TextArea
-              label="Объяснение"
+              label={t().editor.explanation}
               matter
               value={explanation}
               error={errors.explanation}
-              hint="Покажется после ответа. Короткое «почему» помогает запомнить надёжнее."
+              hint={t().editor.explanationHint}
               onChange={(e) => setExplanation(e.target.value)}
             />
           </div>
@@ -214,19 +212,19 @@ export function ExerciseEditor({ deckId, exerciseId }: ExerciseEditorProps) {
 
         <div className={s.actions}>
           <Button type="submit" shortcut="⌘↵" disabled={busy}>
-            Сохранить
+            {t().common.save}
           </Button>
           {isNew && (
             <Button variant="graphite" disabled={busy} onClick={() => void save("another")}>
-              Сохранить и добавить ещё
+              {t().editor.saveAndNext}
             </Button>
           )}
           <Button variant="quiet" onClick={backToDeck}>
-            Отмена
+            {t().common.cancel}
           </Button>
           {!isNew && (
             <Button variant="quiet" className={s.delete} onClick={() => setConfirmDelete(true)}>
-              Удалить
+              {t().common.delete}
             </Button>
           )}
         </div>
@@ -237,12 +235,12 @@ export function ExerciseEditor({ deckId, exerciseId }: ExerciseEditorProps) {
       {!isNew && (
         <Dialog
           open={confirmDelete}
-          title="Удалить упражнение?"
+          title={t().editor.deleteTitle}
           onClose={() => setConfirmDelete(false)}
           actions={
             <>
               <Button variant="quiet" onClick={() => setConfirmDelete(false)}>
-                Отмена
+                {t().common.cancel}
               </Button>
               <Button
                 variant="danger"
@@ -251,15 +249,15 @@ export function ExerciseEditor({ deckId, exerciseId }: ExerciseEditorProps) {
                   backend
                     .deleteExercise(exerciseId)
                     .then(refresh)
-                    .then(backToDeck, () => setProblem("Не удалось удалить. Попробуйте ещё раз."));
+                    .then(backToDeck, () => setProblem(t().editor.deleteFailed));
                 }}
               >
-                Удалить
+                {t().common.delete}
               </Button>
             </>
           }
         >
-          <p>История повторений этого упражнения тоже удалится. Это нельзя отменить.</p>
+          <p>{t().editor.deleteText}</p>
         </Dialog>
       )}
     </div>

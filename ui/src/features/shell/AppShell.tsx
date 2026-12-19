@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import s from "./AppShell.module.css";
+import { t } from "../../i18n";
 
 export interface AppShellProps {
   sidebar: ReactNode;
@@ -15,9 +16,9 @@ export function AppShell({ sidebar, children, notice, update }: AppShellProps) {
   return (
     <div className={s.shell}>
       <a className={s.skip} href="#main">
-        К содержимому
+        {t().app.skip}
       </a>
-      <nav className={s.sidebar} aria-label="Темы">
+      <nav className={s.sidebar} aria-label={t().app.topicsNav}>
         <div className={s.brand}>engram</div>
         {sidebar}
       </nav>

@@ -1,12 +1,8 @@
-import { plural } from "../../lib/plural";
+import { t } from "../../i18n";
 
-export const exercises = (n: number) =>
-  `${n} ${plural(n, "упражнение", "упражнения", "упражнений")}`;
-export const topics = (n: number) => `${n} ${plural(n, "тема", "темы", "тем")}`;
-export const pictures = (n: number) => `${n} ${plural(n, "картинка", "картинки", "картинок")}`;
-
-/** "Не войдёт 1 упражнение", "не войдут 3 упражнения". */
-export const leftOut = (n: number) =>
-  `${plural(n, "не войдёт", "не войдут", "не войдут")} ${exercises(n)}`;
-
+export const exercises = (n: number) => t().count.exercises(n);
+export const topics = (n: number) => t().count.topics(n);
+export const pictures = (n: number) => t().count.pictures(n);
+/** "не войдёт 1 упражнение" */
+export const leftOut = (n: number) => t().import.leftOut(n);
 export const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
