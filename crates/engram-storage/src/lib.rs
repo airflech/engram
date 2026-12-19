@@ -89,6 +89,14 @@ impl Storage {
         Self::init(Connection::open(path)?)
     }
 
+    /// Write a consistent copy of the whole database to a new file at `path`.
+    pub fn copy_into(&self, path: impl AsRef<Path>) -> Result<()> {
+        let path = path.as_ref().to_string_lossy().into_owned();
+        self.conn
+            .execute("VACUUM INTO ?1", rusqlite::params![path])?;
+        Ok(())
+    }
+
     /// Open a fresh database in memory, for tests and previews.
     pub fn open_in_memory() -> Result<Self> {
         Self::init(Connection::open_in_memory()?)

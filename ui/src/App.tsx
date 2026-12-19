@@ -1,3 +1,4 @@
+import { useEffect, useMemo, useState } from "react";
 import { NavigationProvider, useNavigation, type Route } from "./app/navigation";
 import { DeckScreen } from "./features/deck/DeckScreen";
 import { ExerciseEditor } from "./features/editor/ExerciseEditor";
@@ -6,9 +7,12 @@ import { LibraryProvider, useLibrary } from "./features/library/library";
 import { Sidebar } from "./features/library/Sidebar";
 import { SessionRoute } from "./features/session/SessionRoute";
 import { AppShell } from "./features/shell/AppShell";
+import { SettingsScreen } from "./features/settings/SettingsScreen";
 import { StatsRoute } from "./features/stats/StatsRoute";
 import { TodayRoute } from "./features/today/TodayRoute";
-import { BackendProvider, type Backend } from "./lib/backend";
+import { BackendProvider, useBackend, type Backend } from "./lib/backend";
+import { CommandPalette } from "./features/palette/CommandPalette";
+import { commandsFor } from "./features/palette/commands";
 
 export interface AppProps {
   backend: Backend;
@@ -32,8 +36,34 @@ export function App({ backend, demo = false, now = () => new Date(), initialRout
 
 /** A session takes the whole window; everything else sits beside the topic tree. */
 function Shell({ demo, now }: { demo: boolean; now: () => Date }) {
-  const { route } = useNavigation();
+  const { route, go } = useNavigation();
   const { state } = useLibrary();
+  const backend = useBackend();
+  const [palette, setPalette] = useState(false);
+  const inSession = route.name === "session" && state.status === "ready";
+  // ⌘K in a text area makes a cloze gap in the editor; everywhere else it opens the palette.
+  useEffect(() => {
+    if (inSession) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== "k" || !(e.metaKey || e.ctrlKey) || e.altKey) return;
+      if (
+        e.defaultPrevented ||
+        (e.target instanceof HTMLElement && e.target.tagName === "TEXTAREA")
+      )
+        return;
+      e.preventDefault();
+      setPalette((open) => !open);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [inSession]);
+  const commands = useMemo(
+    () =>
+      state.status === "ready"
+        ? commandsFor(state.summary, go, { backup: () => void backend.createBackup() })
+        : [],
+    [state, go, backend],
+  );
   if (route.name === "session" && state.status === "ready")
     return (
       <SessionRoute
@@ -43,12 +73,15 @@ function Shell({ demo, now }: { demo: boolean; now: () => Date }) {
       />
     );
   return (
-    <AppShell
-      sidebar={<Sidebar />}
-      {...(demo && { notice: "Демо-данные: ядро не подключено, изменения не сохраняются" })}
-    >
-      <Main now={now} />
-    </AppShell>
+    <>
+      <AppShell
+        sidebar={<Sidebar />}
+        {...(demo && { notice: "Демо-данные: ядро не подключено, изменения не сохраняются" })}
+      >
+        <Main now={now} />
+      </AppShell>
+      <CommandPalette open={palette} commands={commands} onClose={() => setPalette(false)} />
+    </>
   );
 }
 
@@ -67,6 +100,8 @@ function Main({ now }: { now: () => Date }) {
       return <ImportScreen />;
     case "stats":
       return <StatsRoute now={now} />;
+    case "settings":
+      return <SettingsScreen />;
     case "deck":
       return <DeckScreen key={route.deckId} deckId={route.deckId} />;
     case "new-exercise":

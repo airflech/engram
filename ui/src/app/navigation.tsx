@@ -11,7 +11,8 @@ export type Route =
   | { name: "edit-exercise"; deckId: DeckId; exerciseId: ExerciseId }
   | { name: "session"; source?: StudySource }
   | { name: "import" }
-  | { name: "stats" };
+  | { name: "stats" }
+  | { name: "settings" };
 
 export interface Navigation {
   route: Route;

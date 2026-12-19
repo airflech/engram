@@ -11,6 +11,12 @@ outcome: Outcome | null, rating: Rating, nextDue: string, };
 
 export type AppInfo = { version: string, schemaVersion: number, spaces: number, };
 
+export type Backup = { 
+/**
+ * File name inside the backup folder; identifies the backup.
+ */
+name: string, createdAt: string, bytes: number, };
+
 export type Category = { name: string, items: Array<string>, };
 
 export type ChoiceOption = { text: string, correct: boolean, };

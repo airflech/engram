@@ -6,6 +6,7 @@
 //! place.
 
 mod anki;
+pub mod backups;
 mod packs;
 mod queue;
 mod stats;

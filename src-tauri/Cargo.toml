@@ -26,6 +26,7 @@ tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 
 [dev-dependencies]
+tempfile.workspace = true
 # Only tests derive TypeScript types; release builds carry no ts-rs.
 engram-service = { workspace = true, features = ["ts"] }
 engram-core = { workspace = true, features = ["schema"] }
