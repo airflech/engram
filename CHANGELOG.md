@@ -1,0 +1,18 @@
+# Changelog
+
+## [1.0.0](https://github.com/airflech/engram/compare/v0.1.0...v1.0.0) (2026-12-19)
+
+
+### Features
+
+* core domain, FSRS scheduler, storage and typed commands ([#3](https://github.com/airflech/engram/issues/3)) ([d9499df](https://github.com/airflech/engram/commit/d9499df58a56c4aa19c39864c50dffbe16e16db2))
+* import and export of exercise packs ([#9](https://github.com/airflech/engram/issues/9)) ([331cb88](https://github.com/airflech/engram/commit/331cb889dfcd22f1990b216bbcecf25e8c88f609))
+* pictures in study material and image occlusion exercises ([#6](https://github.com/airflech/engram/issues/6)) ([8e83562](https://github.com/airflech/engram/commit/8e835623bac175d717e87b7ed9aba388ec024b4c))
+* statistics, daily goal, exam review and mistakes ([#11](https://github.com/airflech/engram/issues/11)) ([9e950f0](https://github.com/airflech/engram/commit/9e950f0d896ebdd5df6c42bd26e8009ca8b7ca93))
+* **ui:** add Traces design system and Today screen ([#2](https://github.com/airflech/engram/issues/2)) ([eb54037](https://github.com/airflech/engram/commit/eb5403781c620f55fc12ed8195d3bd2bdfe1866f))
+* **ui:** check ordering, matching and grouping ([#10](https://github.com/airflech/engram/issues/10)) ([348cfa6](https://github.com/airflech/engram/commit/348cfa6e9c09d13477b4aa12a31feaaeffce3579))
+* **ui:** English interface and language switch ([#13](https://github.com/airflech/engram/issues/13)) ([8357acf](https://github.com/airflech/engram/commit/8357acf669ca92d1d11fa1dd593ec34fb940307c))
+* **ui:** study session ([#7](https://github.com/airflech/engram/issues/7)) ([5ee6164](https://github.com/airflech/engram/commit/5ee616497f873a8e7cb7d034c48250f5ff660cc7))
+* **ui:** topic tree, topic page and exercise editor ([#5](https://github.com/airflech/engram/issues/5)) ([3f9db39](https://github.com/airflech/engram/commit/3f9db39407a7a9712f6549e8ecbf031bebd27511))
+* резервные копии, палитра команд, доступность и автообновление ([#12](https://github.com/airflech/engram/issues/12)) ([9db59c8](https://github.com/airflech/engram/commit/9db59c8919ec4ab296173351fec3bd7059302ed8))
+* сайт с живым демо, руководство и установщики для 1.0 ([#14](https://github.com/airflech/engram/issues/14)) ([c2baadb](https://github.com/airflech/engram/commit/c2baadb514dcca1eba159aa866d2f7f6276aae85))
