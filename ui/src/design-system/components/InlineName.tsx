@@ -37,6 +37,7 @@ export function InlineName({
   }, []);
 
   const submit = async () => {
+    if (busy) return;
     const name = value.trim();
     if (!name || name === initial.trim()) return onCancel();
     setBusy(true);
@@ -59,7 +60,8 @@ export function InlineName({
         aria-describedby={error ? errorId : undefined}
         placeholder={placeholder}
         value={value}
-        disabled={busy}
+        // Not disabled: that would drop the focus, and Escape with it.
+        readOnly={busy}
         onChange={(e) => {
           setValue(e.target.value);
           setError(null);
