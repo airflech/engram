@@ -3,8 +3,8 @@
 use crate::{interleave, Engram, QueueItem, Result};
 use engram_core::{DeckId, ExerciseId, Rating};
 use engram_scheduler::{Phase, Scheduler};
-use engram_storage::LogEntry;
-use jiff::{SignedDuration, Timestamp};
+use engram_storage::{LogEntry, Storage};
+use jiff::{tz::TimeZone, SignedDuration, Timestamp};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 
@@ -75,9 +75,37 @@ pub struct Stats {
     pub mistakes: u32,
 }
 
-/// Whole days from `day_start` to `t`: 0 for that day, -1 for the one before.
-fn day_of(t: Timestamp, day_start: Timestamp) -> i64 {
-    (t.as_second() - day_start.as_second()).div_euclid(86_400)
+/// The learner's days, counted from the midnight today began with.
+struct Days {
+    start: Timestamp,
+    zone: TimeZone,
+}
+
+impl Days {
+    /// Whole days from today to `t`: 0 for today, -1 for the day before. A
+    /// day of a clock change is shorter or longer, so the clocks of both
+    /// moments are compared and not the time between them.
+    fn of(&self, t: Timestamp) -> i64 {
+        let shift = self.zone.to_offset(t).seconds() - self.zone.to_offset(self.start).seconds();
+        (t.as_second() + i64::from(shift) - self.start.as_second()).div_euclid(86_400)
+    }
+
+    /// A moment no later than the start of day `n`, for reading the log;
+    /// what is read too much is told apart by [`Days::of`].
+    fn before(&self, n: i64) -> Timestamp {
+        self.start + days(n) - SignedDuration::from_hours(3)
+    }
+
+    /// Days with at least one answer, latest first.
+    fn active(&self, storage: &Storage) -> Result<Vec<i64>> {
+        let mut found: Vec<i64> = storage
+            .active_quarters()?
+            .into_iter()
+            .map(|t| self.of(t))
+            .collect();
+        found.dedup();
+        Ok(found)
+    }
 }
 
 fn days(n: i64) -> SignedDuration {
@@ -110,11 +138,14 @@ fn streaks(active: &[i64]) -> (u32, u32) {
 }
 
 /// Exercises forgotten in `log` and not recalled on a later day.
-fn unresolved(log: &[LogEntry], day_start: Timestamp) -> Vec<ExerciseId> {
+fn unresolved(log: &[LogEntry], today: &Days) -> Vec<ExerciseId> {
     let mut last_forgot: HashMap<ExerciseId, i64> = HashMap::new();
     let mut recalled_after: HashSet<ExerciseId> = HashSet::new();
     for l in log {
-        let day = day_of(l.reviewed_at, day_start);
+        let day = today.of(l.reviewed_at);
+        if day <= -MISTAKE_DAYS {
+            continue;
+        }
         if l.rating == Rating::Again {
             last_forgot.insert(l.exercise, day);
             recalled_after.remove(&l.exercise);
@@ -131,6 +162,13 @@ fn unresolved(log: &[LogEntry], day_start: Timestamp) -> Vec<ExerciseId> {
 }
 
 impl<S: Scheduler> Engram<S> {
+    fn days(&self, day_start: Timestamp) -> Days {
+        Days {
+            start: day_start,
+            zone: self.zone.clone().unwrap_or_else(TimeZone::system),
+        }
+    }
+
     /// The daily goal; [`DEFAULT_GOAL`] until the learner sets one.
     pub fn daily_goal(&self) -> Result<u32> {
         Ok(self.storage().setting(GOAL_KEY)?.unwrap_or(DEFAULT_GOAL))
@@ -144,7 +182,7 @@ impl<S: Scheduler> Engram<S> {
     /// Today's progress towards the goal.
     pub fn goal(&self, day_start: Timestamp) -> Result<Goal> {
         let done = count(self.storage().log_since(day_start)?.len());
-        let (streak, _) = streaks(&self.storage().active_days(day_start)?);
+        let (streak, _) = streaks(&self.days(day_start).active(self.storage())?);
         Ok(Goal {
             daily: self.daily_goal()?,
             done,
@@ -154,10 +192,9 @@ impl<S: Scheduler> Engram<S> {
 
     /// Exercises forgotten in the last week and not recalled on a later day.
     pub fn mistakes(&self, day_start: Timestamp) -> Result<Vec<ExerciseId>> {
-        let log = self
-            .storage()
-            .log_since(day_start - days(MISTAKE_DAYS - 1))?;
-        Ok(unresolved(&log, day_start))
+        let today = self.days(day_start);
+        let log = self.storage().log_since(today.before(1 - MISTAKE_DAYS))?;
+        Ok(unresolved(&log, &today))
     }
 
     /// The mistakes to work on, weakest first.
@@ -223,12 +260,14 @@ impl<S: Scheduler> Engram<S> {
     /// Everything the statistics screen shows.
     pub fn stats(&self, day_start: Timestamp) -> Result<Stats> {
         let storage = self.storage();
+        let today = self.days(day_start);
         let first_day = -(i64::from(ACTIVITY_DAYS) - 1);
-        let log = storage.log_since(day_start + days(first_day))?;
+        let mut log = storage.log_since(today.before(first_day))?;
+        log.retain(|l| today.of(l.reviewed_at) >= first_day);
         let mut activity = vec![0u32; ACTIVITY_DAYS as usize];
         let mut ms: u64 = 0;
         for l in &log {
-            if let Ok(i) = usize::try_from(day_of(l.reviewed_at, day_start) - first_day) {
+            if let Ok(i) = usize::try_from(today.of(l.reviewed_at) - first_day) {
                 if let Some(slot) = activity.get_mut(i) {
                     *slot += 1;
                     ms += u64::from(l.duration_ms);
@@ -236,10 +275,9 @@ impl<S: Scheduler> Engram<S> {
             }
         }
 
-        let recall_from = day_start - days(RECALL_DAYS - 1);
         let measured: Vec<&LogEntry> = log
             .iter()
-            .filter(|l| !l.first && l.reviewed_at >= recall_from)
+            .filter(|l| !l.first && today.of(l.reviewed_at) > -RECALL_DAYS)
             .collect();
         let recall = (!measured.is_empty()).then(|| {
             #[allow(clippy::cast_precision_loss)] // Counts far below 2^52.
@@ -255,7 +293,7 @@ impl<S: Scheduler> Engram<S> {
         let mut forecast = vec![0u32; FORECAST_DAYS as usize];
         let mut maturity = Maturity::default();
         for item in &reviewed {
-            let day = day_of(item.state.due, day_start).max(0);
+            let day = today.of(item.state.due).max(0);
             if let Some(slot) = usize::try_from(day).ok().and_then(|d| forecast.get_mut(d)) {
                 *slot += 1;
             }
@@ -266,7 +304,7 @@ impl<S: Scheduler> Engram<S> {
             }
         }
         maturity.new = count(storage.new_exercises(None, u32::MAX)?.len());
-        let (_, longest_streak) = streaks(&storage.active_days(day_start)?);
+        let (_, longest_streak) = streaks(&today.active(storage)?);
 
         Ok(Stats {
             activity,
@@ -423,8 +461,33 @@ mod tests {
     #[test]
     fn days_round_down() {
         let start: Timestamp = "2026-12-18T00:00:00Z".parse().unwrap();
-        assert_eq!(day_of(start, start), 0);
-        assert_eq!(day_of(start + SignedDuration::from_hours(23), start), 0);
-        assert_eq!(day_of(start - SignedDuration::from_secs(1), start), -1);
+        let today = Days {
+            start,
+            zone: TimeZone::UTC,
+        };
+        assert_eq!(today.of(start), 0);
+        assert_eq!(today.of(start + SignedDuration::from_hours(23)), 0);
+        assert_eq!(today.of(start - SignedDuration::from_secs(1)), -1);
+    }
+
+    #[test]
+    fn a_clock_change_moves_no_answer_to_another_day() {
+        let (mut app, chem, _) = app();
+        let x = app.storage_mut().add_exercise(chem, &card(1), &[]).unwrap();
+        app.zone = Some(TimeZone::get("Europe/Berlin").unwrap());
+        // Berlin: on 31 October 2027 the clock goes back an hour.
+        // Every day at 00:30, from 29 October to 1 November.
+        for at in [
+            "2027-10-28T22:30:00Z",
+            "2027-10-29T22:30:00Z",
+            "2027-10-30T22:30:00Z",
+            "2027-10-31T23:30:00Z",
+        ] {
+            rate(&mut app, x, Rating::Good, at.parse().unwrap());
+        }
+        let st = app.stats("2027-10-31T23:00:00Z".parse().unwrap()).unwrap();
+        assert_eq!(&st.activity[st.activity.len() - 5..], [0, 1, 1, 1, 1]);
+        assert_eq!((st.goal.streak, st.longest_streak), (4, 4));
+        assert_eq!(st.reviews, 4);
     }
 }

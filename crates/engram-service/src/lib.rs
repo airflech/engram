@@ -28,7 +28,7 @@ use engram_core::{
 };
 use engram_scheduler::{Fsrs, MemoryState, Scheduler};
 use engram_storage::{ReviewRecord, Storage, StorageError};
-use jiff::{SignedDuration, Timestamp};
+use jiff::{tz::TimeZone, SignedDuration, Timestamp};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, thiserror::Error)]
@@ -100,6 +100,8 @@ pub struct Engram<S: Scheduler = Fsrs> {
     settings: StudySettings,
     /// Answers since the start with the memory state before each, for undo.
     answered: Vec<(ExerciseId, Option<MemoryState>)>,
+    /// Where the learner is; the computer's own time zone when `None`.
+    zone: Option<TimeZone>,
 }
 
 impl<S: Scheduler> std::fmt::Debug for Engram<S> {
@@ -123,6 +125,7 @@ impl<S: Scheduler> Engram<S> {
             scheduler,
             settings,
             answered: Vec::new(),
+            zone: None,
         }
     }
 
