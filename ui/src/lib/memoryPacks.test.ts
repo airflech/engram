@@ -35,6 +35,30 @@ describe("readPackText", () => {
     expect(previewOf(pack)).toMatchObject({ exercises: 1, rejected: 3, pictures: 0 });
   });
 
+  it("keeps code fences inside exercises", () => {
+    const code = "Что выведет код?\n```python\nprint({1: 2})\n```\nПодумайте.";
+    const pack = {
+      title: "T",
+      decks: [{ name: "A", exercises: [{ kind: "flashcard", front: code, back: "b" }] }],
+    };
+    for (const body of [JSON.stringify(pack), JSON.stringify(pack, null, 2)]) {
+      for (const text of [
+        body,
+        `\`\`\`json\n${body}\n\`\`\``,
+        `\`\`\`json\r\n${body}\r\n\`\`\`\r\n`,
+        `\`\`\`json\n${body}\`\`\``,
+        `${body}\n\`\`\``,
+        `Конечно! ${body} Готово.`,
+        `Вот пакет:\n\`\`\`json\n${body}\n\`\`\`\nУдачи!`,
+        `Вот {пакет}:\n  \`\`\`json\n${body}\n  \`\`\`\nЗапуск:\n\`\`\`sh\nf() { ls; }\n\`\`\``,
+      ]) {
+        expect(readPackText(text).decks[0]?.exercises[0]?.exercise, text).toMatchObject({
+          front: code,
+        });
+      }
+    }
+  });
+
   it("refuses what is not a pack", () => {
     expect(error(() => readPackText("nope"))).toMatch(/^bad_pack: это не JSON/);
     expect(error(() => readPackText("[1]"))).toMatch(
