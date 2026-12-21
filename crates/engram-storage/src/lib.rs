@@ -125,6 +125,25 @@ impl Storage {
         }
     }
 
+    /// Whether the file at `path` is a whole database of the app, of any version.
+    pub fn check_copy(path: impl AsRef<Path>) -> Result<()> {
+        let conn = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        let tables: u32 = conn.query_row(
+            "SELECT count(*) FROM sqlite_master
+             WHERE type = 'table' AND name IN ('spaces', 'decks', 'exercises')",
+            [],
+            |r| r.get(0),
+        )?;
+        if tables != 3 || migrations::current_version(&conn)? == 0 {
+            return Err(StorageError::Invalid("not a library"));
+        }
+        let state: String = conn.query_row("PRAGMA quick_check(1)", [], |r| r.get(0))?;
+        if state != "ok" {
+            return Err(StorageError::Invalid("the library is damaged"));
+        }
+        Ok(())
+    }
+
     /// Write a consistent copy of the whole database to a new file at `path`.
     pub fn copy_into(&self, path: impl AsRef<Path>) -> Result<()> {
         let path = path.as_ref().to_string_lossy().into_owned();

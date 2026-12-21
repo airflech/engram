@@ -151,7 +151,8 @@ pub fn restore(dir: &Path, name: &str, db: &Path) -> Result<()> {
     let source = path_of(dir, name)?;
     let staged = db.with_extension("restoring");
     fs::copy(&source, &staged)?;
-    let checked = Storage::open(&staged).map(drop);
+    // Checked before opening, which would turn an empty file into an empty library.
+    let checked = Storage::check_copy(&staged).and_then(|()| Storage::open(&staged).map(drop));
     if let Err(e) = checked {
         let _ = fs::remove_file(&staged);
         return Err(match e {
@@ -296,5 +297,37 @@ mod tests {
             Err(BackupError::NotABackup(_))
         ));
         assert_eq!(count(&Storage::open(&db).unwrap()), 2);
+    }
+
+    #[test]
+    fn refuses_empty_cut_off_and_foreign_files() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().join("backups");
+        let db = tmp.path().join("engram.db");
+        let s = library(&db, 300);
+        let good = create(&s, &dir, t("2026-12-18T09:00:00Z")).unwrap();
+        drop(s);
+        let bytes = fs::read(dir.join(&good.name)).unwrap();
+        let foreign = tmp.path().join("foreign.db");
+        rusqlite::Connection::open(&foreign)
+            .unwrap()
+            .execute_batch("CREATE TABLE notes (x)")
+            .unwrap();
+        let mut scratched = bytes.clone();
+        let half = scratched.len() / 2;
+        scratched[half..half + 8192].fill(0x5A);
+        for (what, broken) in [
+            ("empty", Vec::new()),
+            ("cut off", bytes[..bytes.len() / 2].to_vec()),
+            ("scratched", scratched),
+            ("foreign", fs::read(&foreign).unwrap()),
+        ] {
+            fs::write(dir.join("engram-20261218-093005.db"), broken).unwrap();
+            let r = restore(&dir, "engram-20261218-093005.db", &db);
+            assert!(matches!(r, Err(BackupError::NotABackup(_))), "{what}");
+            assert_eq!(count(&Storage::open(&db).unwrap()), 300, "{what}");
+        }
+        restore(&dir, &good.name, &db).unwrap();
+        assert_eq!(count(&Storage::open(&db).unwrap()), 300);
     }
 }
