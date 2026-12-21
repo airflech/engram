@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.1](https://github.com/airflech/engram/compare/v1.4.0...v1.4.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* ошибки, найденные при проверке версии 1.4.0 ([#31](https://github.com/airflech/engram/issues/31)) ([4d5d132](https://github.com/airflech/engram/commit/4d5d132d112ac2b71173976b07ccef10b1fa18f7))
+
 ## [1.4.0](https://github.com/airflech/engram/compare/v1.3.0...v1.4.0) (2026-12-21)
 
 
