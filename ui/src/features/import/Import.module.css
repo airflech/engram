@@ -208,3 +208,7 @@
     transition: none;
   }
 }
+
+.inApp {
+  margin-top: var(--space-4);
+}

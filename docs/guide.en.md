@@ -81,7 +81,13 @@ Statistics shows how much you studied, how often you recall on the first try, wh
 
 Import adds an Engram pack (`.json`, or `.zip` with pictures), a CSV table or an Anki deck (`.apkg`). Before anything is added you see what goes in and what is left out.
 
-AI is handy for writing exercises: the Import screen has a ready prompt. Copy it, fill in the topic and the number of exercises, send it with your notes to ChatGPT, Claude or another model, save the answer to a file and import it. The pack format is described in [import.md](import.md).
+### Create with AI
+
+Connect a model in Settings → AI model: Claude, ChatGPT, Gemini, OpenRouter, DeepSeek, a model on your own computer (Ollama, LM Studio) or any OpenAI-compatible service. You need an API key; local models need nothing. Then open “Create with AI”, name a topic or paste your notes and press “Write exercises”. You see the result before anything is added.
+
+The key is kept in the system’s secure storage (Keychain, Windows Credential Manager, Secret Service on Linux), not in the library or its backups. The topic and material go only to the service you chose, and only when you press the button. The service charges for requests at its own rates. Models make mistakes: check important facts.
+
+Without a key, any AI chat will do: the Import screen has a ready prompt. Copy it, fill in the topic and the number of exercises, send it with your notes to ChatGPT, Claude or another model, save the answer to a file and import it. The pack format is described in [import.md](import.md).
 
 ## Backups and your data
 

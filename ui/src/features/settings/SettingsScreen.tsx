@@ -1,3 +1,4 @@
+import { AiModel } from "../ai/AiModel";
 import { Backups } from "./Backups";
 import { Updates } from "./Updates";
 import s from "./Settings.module.css";
@@ -15,6 +16,7 @@ export function SettingsScreen() {
       <Theme />
       <Scale />
       <NewPerDay />
+      <AiModel />
       <Backups />
       <Updates />
     </div>

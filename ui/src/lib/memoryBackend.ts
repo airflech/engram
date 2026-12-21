@@ -5,6 +5,7 @@ import { goalOf, mistakes, statsOf, type LogEntry } from "./memoryStats";
 import { previewOf, readCsvText, readPackText, type ReadDeck, type ReadPack } from "./memoryPacks";
 import { EXTENSION, MAX_MEDIA_BYTES, MIME, sniffMedia } from "./media";
 import type {
+  AiSetup,
   Backup,
   Content,
   DeckId,
@@ -19,6 +20,28 @@ import type {
   SpaceId,
   TodaySummary,
 } from "./bindings";
+
+/** What the demo's "model" writes, whatever it is asked. */
+const demoAnswer = () =>
+  JSON.stringify({
+    format: "engram-pack",
+    version: 1,
+    title: "Память",
+    decks: [
+      {
+        name: "Как устроена память",
+        exercises: [
+          { kind: "flashcard", front: "Энграмма", back: "След, который память оставляет в мозге" },
+          {
+            kind: "true_false",
+            statement: "Повторение перед сном мешает запомнить",
+            answer: false,
+          },
+          { kind: "type_in", prompt: "Кто описал кривую забывания?", answers: ["Эббингауз"] },
+        ],
+      },
+    ],
+  });
 
 interface Space {
   id: SpaceId;
@@ -124,6 +147,7 @@ export function createMemoryBackend(
     ) + 1;
 
   let pending: ReadPack | null = null;
+  let ai: AiSetup | null = null;
   let daily = 20;
   let newPerDay = initialNew;
   const undoable: ExerciseId[] = [];
@@ -516,6 +540,26 @@ export function createMemoryBackend(
         pending = readPackText(text);
         return previewOf(pending);
       }),
+    aiSetup: () => run(() => ai),
+    aiModels: () => run(() => ["demo-large", "demo-small"]),
+    saveAi: (service, model, key) =>
+      run(() => {
+        ai = { service, model, hasKey: !!key || !!ai?.hasKey };
+        return true;
+      }),
+    forgetAi: () =>
+      run(() => {
+        ai = null;
+        return null;
+      }),
+    aiGenerate: (_prompt, onProgress) =>
+      run(() => {
+        pending = readPackText(demoAnswer());
+        const preview = previewOf(pending);
+        onProgress(preview.exercises);
+        return preview;
+      }),
+    aiStop: () => run(() => null),
     importPending: (target) =>
       run(() => {
         const pack = pending ?? fail("not_found", "nothing read to import");
