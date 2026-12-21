@@ -612,7 +612,7 @@ mod handlers {
             .dialog()
             .file()
             .set_file_name(format!("{}.engram", safe.trim()))
-            .add_filter("Пакет engram", &["engram"])
+            .add_filter("Пакет Engram", &["engram"])
             .blocking_save_file()
         else {
             return Ok(None);

@@ -1,4 +1,4 @@
-/** Picking the right installer from the latest GitHub release. */
+/** Picking the right installers from the GitHub releases. */
 
 export type Os = "mac" | "windows" | "linux";
 
@@ -11,6 +11,8 @@ export interface Asset {
 export interface Release {
   tag_name: string;
   html_url: string;
+  draft?: boolean;
+  prerelease?: boolean;
   assets: Asset[];
 }
 
@@ -20,6 +22,7 @@ export interface Download {
   kind: string;
   url: string;
   size: number;
+  version: string;
 }
 
 /** Installers people download, in the order shown; update archives are left out. */
@@ -31,10 +34,21 @@ const KINDS: { os: Os; kind: string; test: RegExp }[] = [
   { os: "linux", kind: "AppImage", test: /\.AppImage$/ },
 ];
 
-export function downloads(release: Release): Download[] {
+/**
+ * For each kind, the newest release that has it: systems build at their own
+ * pace, so a fresh release may lack a file the one before it offers.
+ */
+export function downloads(releases: Release[]): Download[] {
+  const published = releases.filter((r) => !r.draft && !r.prerelease);
   return KINDS.flatMap(({ os, kind, test }) => {
-    const asset = release.assets.find((a) => test.test(a.name));
-    return asset ? [{ os, kind, url: asset.browser_download_url, size: asset.size }] : [];
+    for (const release of published) {
+      const asset = release.assets.find((a) => test.test(a.name));
+      if (asset) {
+        const { browser_download_url: url, size } = asset;
+        return [{ os, kind, url, size, version: version(release) }];
+      }
+    }
+    return [];
   });
 }
 

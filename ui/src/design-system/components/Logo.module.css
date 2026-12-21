@@ -1,0 +1,24 @@
+.logo {
+  display: inline-block;
+  font: 700 1em / 1 var(--font-ui);
+  letter-spacing: -0.025em;
+  white-space: nowrap;
+}
+
+/* As tall as a capital letter of the text beside it. */
+.mark {
+  width: 0.5em;
+  height: 0.7em;
+  margin-right: 0.075em;
+  vertical-align: baseline;
+  fill: none;
+  stroke: var(--color-ink);
+  stroke-width: 13;
+  stroke-linecap: round;
+}
+
+@media (forced-colors: active) {
+  .mark {
+    stroke: currentColor;
+  }
+}
