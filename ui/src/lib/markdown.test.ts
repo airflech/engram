@@ -9,6 +9,14 @@ describe("renderMarkdown", () => {
     expect(html).toContain("<li>раз</li>");
   });
 
+  it("keeps letters in brackets as written", () => {
+    expect(renderMarkdownInline("(a) кость, (b) мышца, (c) нерв")).toBe(
+      "(a) кость, (b) мышца, (c) нерв",
+    );
+    expect(renderMarkdownInline("(R) и (tm)")).toBe("(R) и (tm)");
+    expect(renderMarkdownInline("a -- b... +-5")).toBe("a – b… ±5");
+  });
+
   it("renders inline and block formulas with KaTeX", () => {
     expect(renderMarkdownInline("Площадь $\\pi r^2$")).toContain('class="katex"');
     const block = renderMarkdown("$$\nE = mc^2\n$$");
