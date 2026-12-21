@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.3.0](https://github.com/airflech/engram/compare/v1.2.0...v1.3.0) (2026-12-21)
+
+
+### Features
+
+* заметное оповещение о новой версии ([#24](https://github.com/airflech/engram/issues/24)) ([a8410a1](https://github.com/airflech/engram/commit/a8410a1f3ecebeb6c0e5017f1cde90a8ad6c70f1))
+* память как отпечаток, у каждой темы свой цвет ([#26](https://github.com/airflech/engram/issues/26)) ([eb714fd](https://github.com/airflech/engram/commit/eb714fd1441f3fcecf5f29d734dd372ddbd77eee))
+* упражнения от любой ИИ-модели прямо в приложении ([#25](https://github.com/airflech/engram/issues/25)) ([4dd4a01](https://github.com/airflech/engram/commit/4dd4a0164c5ff9753fb88b6accc98cbd3ce0b794))
+
 ## [1.2.0](https://github.com/airflech/engram/compare/v1.1.0...v1.2.0) (2026-12-21)
 
 
