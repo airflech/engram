@@ -880,7 +880,7 @@ mod tests {
         assert_eq!(info.spaces, 1);
         assert_eq!(
             serde_json::to_value(info).unwrap(),
-            serde_json::json!({ "version": engram_core::VERSION, "schemaVersion": 6, "spaces": 1 })
+            serde_json::json!({ "version": engram_core::VERSION, "schemaVersion": 7, "spaces": 1 })
         );
     }
 

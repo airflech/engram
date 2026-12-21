@@ -66,7 +66,7 @@ Questions and answers support Markdown, LaTeX formulas (`$a^2 + b^2 = c^2$`) and
 
 Today lists the exercises that are due. Those you are about to forget come first; topics are mixed.
 
-When there is more than 10 minutes of work, you can choose below the button how long to study: 10, 20, 40 or 60 minutes a day, or everything at once. Engram remembers the choice; it starts at 20 minutes. The rest waits until tomorrow, and after finishing a portion you can take another.
+When there is more than 10 minutes of work, you can choose below the button how long to study: 10, 20, 40 or 60 minutes a day, or everything at once. Engram remembers the choice; it starts at 20 minutes. If you used Engram before portions appeared, it stays at everything at once until you choose one. The rest waits until tomorrow, and after finishing a portion you can take another.
 
 After a break, Engram tells you when you will catch up with the portion you chose, and warns you if it is too small. While the backlog does not fit into a portion, reviews start with what you remember best and new exercises wait.
 
