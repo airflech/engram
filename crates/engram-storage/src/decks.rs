@@ -38,6 +38,15 @@ impl Storage {
             .ok_or(StorageError::NotFound("deck"))
     }
 
+    /// The position after the last child of `parent`.
+    fn last_position(&self, space: SpaceId, parent: Option<DeckId>) -> Result<i64> {
+        Ok(self.conn.query_row(
+            "SELECT ifnull(max(position) + 1, 0) FROM decks WHERE space_id = ?1 AND parent_id IS ?2",
+            params![space.0, parent.map(|p| p.0)],
+            |r| r.get(0),
+        )?)
+    }
+
     /// Create a deck at the end of its siblings.
     pub fn create_deck(&self, space: SpaceId, parent: Option<DeckId>, name: &str) -> Result<Deck> {
         let name = clean(name)?;
@@ -48,11 +57,7 @@ impl Storage {
                 ));
             }
         }
-        let position: i64 = self.conn.query_row(
-            "SELECT ifnull(max(position) + 1, 0) FROM decks WHERE space_id = ?1 AND parent_id IS ?2",
-            params![space.0, parent.map(|p| p.0)],
-            |r| r.get(0),
-        )?;
+        let position = self.last_position(space, parent)?;
         self.conn
             .execute(
                 "INSERT INTO decks (space_id, parent_id, name, name_key, position) VALUES (?1, ?2, ?3, ?4, ?5)",
@@ -76,12 +81,13 @@ impl Storage {
     }
 
     /// All decks of a space, parents before children, siblings in order.
+    /// The id keeps siblings of one position apart, each with its own children.
     pub fn list_decks(&self, space: SpaceId) -> Result<Vec<Deck>> {
         let mut stmt = self.conn.prepare(
             "WITH RECURSIVE tree(id, path) AS (
-                 SELECT id, printf('%08d', position) FROM decks WHERE space_id = ?1 AND parent_id IS NULL
+                 SELECT id, printf('%08d-%012d', position, id) FROM decks WHERE space_id = ?1 AND parent_id IS NULL
                  UNION ALL
-                 SELECT d.id, tree.path || '/' || printf('%08d', d.position) FROM decks d JOIN tree ON d.parent_id = tree.id
+                 SELECT d.id, tree.path || '/' || printf('%08d-%012d', d.position, d.id) FROM decks d JOIN tree ON d.parent_id = tree.id
              )
              SELECT d.id, d.space_id, d.parent_id, d.name, d.position, d.ink
              FROM tree JOIN decks d ON d.id = tree.id ORDER BY tree.path",
@@ -130,7 +136,8 @@ impl Storage {
         Ok(())
     }
 
-    /// Move a deck under another parent (or to the top) in the same space.
+    /// Move a deck under another parent (or to the top) in the same space,
+    /// after the decks already there.
     pub fn move_deck(&self, id: DeckId, new_parent: Option<DeckId>) -> Result<()> {
         let space = self.deck_space(id)?;
         if let Some(p) = new_parent {
@@ -141,10 +148,11 @@ impl Storage {
                 return Err(StorageError::Invalid("cannot move a deck inside itself"));
             }
         }
+        let position = self.last_position(space, new_parent)?;
         self.conn
             .execute(
-                "UPDATE decks SET parent_id = ?1, changed = 1 WHERE id = ?2",
-                params![new_parent.map(|p| p.0), id.0],
+                "UPDATE decks SET parent_id = ?1, position = ?2, changed = 1 WHERE id = ?3",
+                params![new_parent.map(|p| p.0), position, id.0],
             )
             .map_err(|e| unique_violation(e, "deck"))?;
         Ok(())
@@ -307,5 +315,35 @@ mod tests {
             s.rename_deck(a.id, "Z"),
             Err(StorageError::NotFound("deck"))
         ));
+    }
+
+    #[test]
+    fn a_moved_deck_comes_last_and_keeps_its_children_together() {
+        use crate::test_util::storage_with_deck;
+        let (s, space, a) = storage_with_deck();
+        let b = s.create_deck(space, None, "Ткани").unwrap().id;
+        s.create_deck(space, Some(a), "Ядро").unwrap();
+        let inner = s.create_deck(space, Some(b), "Кость").unwrap().id;
+        s.create_deck(space, Some(inner), "Остеон").unwrap();
+        s.move_deck(inner, None).unwrap();
+        assert_eq!(
+            names(&s.list_decks(space).unwrap()),
+            ["Клетка", "Ядро", "Ткани", "Кость", "Остеон"]
+        );
+    }
+
+    #[test]
+    fn decks_moved_by_older_versions_still_list_as_a_tree() {
+        use crate::test_util::storage_with_deck;
+        let (s, space, a) = storage_with_deck();
+        let b = s.create_deck(space, None, "Ткани").unwrap().id;
+        s.create_deck(space, Some(a), "Ядро").unwrap();
+        s.create_deck(space, Some(b), "Кость").unwrap();
+        // Moving used to leave the position as it was, so siblings could tie.
+        s.conn.execute("UPDATE decks SET position = 0", []).unwrap();
+        assert_eq!(
+            names(&s.list_decks(space).unwrap()),
+            ["Клетка", "Ядро", "Ткани", "Кость"]
+        );
     }
 }
