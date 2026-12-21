@@ -1,6 +1,6 @@
-# engram guide
+# Engram guide
 
-engram helps you remember study material for the long term: you write exercises, and every day the app picks the ones you are about to forget. [Русская версия](guide.md)
+Engram helps you remember study material for the long term: you write exercises, and every day the app picks the ones you are about to forget. [Русская версия](guide.md)
 
 ## Installing
 
@@ -8,16 +8,16 @@ Installers are on the [Releases](https://github.com/airflech/engram/releases/lat
 
 ### macOS 11 and later
 
-1. Download `engram_…_universal.dmg`. It works on both Intel and Apple Silicon.
-2. Open it and drag engram into Applications.
-3. Start engram from Launchpad or Spotlight. To keep it at hand, right-click its Dock icon → Options → Keep in Dock.
+1. Download `Engram_…_universal.dmg`. It works on both Intel and Apple Silicon.
+2. Open it and drag Engram into Applications.
+3. Start Engram from Launchpad or Spotlight. To keep it at hand, right-click its Dock icon → Options → Keep in Dock.
 
-Until the installer is signed with an Apple certificate, macOS says on first launch that it cannot verify the developer. Open System Settings → Privacy & Security and click Open Anyway next to the message about engram. You only need to do this once.
+Until the installer is signed with an Apple certificate, macOS says on first launch that the app was not opened. Click Done (not Move to Trash), open System Settings → Privacy & Security and click Open Anyway next to the message about Engram. You only need to do this once.
 
 ### Windows 10 and later
 
-1. Download `engram_…_x64-setup.exe` and run it.
-2. Pick the installer language. No administrator rights are needed: engram installs for the current user only.
+1. Download `Engram_…_x64-setup.exe` and run it.
+2. Pick the installer language. No administrator rights are needed: Engram installs for the current user only.
 3. On the last step, keep "Create desktop shortcut" checked.
 
 If SmartScreen says "Windows protected your PC", click More info → Run anyway. This goes away once the installer is signed.
@@ -28,11 +28,11 @@ If SmartScreen says "Windows protected your PC", click More info → Run anyway.
 - **Fedora, openSUSE:** `sudo dnf install ./engram-…x86_64.rpm`
 - **Any distribution:** make `engram_…_amd64.AppImage` executable (`chmod +x`) and run it.
 
-After installing a package, engram appears in the applications menu under Education. To put a shortcut on the desktop, copy it there: `cp /usr/share/applications/engram*.desktop ~/Desktop/`. GNOME shows desktop icons only with an extension such as Desktop Icons NG.
+After installing a package, Engram appears in the applications menu under Education. To put a shortcut on the desktop, copy it there: `cp /usr/share/applications/engram*.desktop ~/Desktop/`. GNOME shows desktop icons only with an extension such as Desktop Icons NG.
 
 ### Updates
 
-engram checks for updates on start and offers to install a new version. Updates are signed: the app installs only builds from this repository. To check by hand, open Settings → Updates.
+Engram checks for updates on start and offers to install a new version. Updates are signed: the app installs only builds from this repository. To check by hand, open Settings → Updates.
 
 ## How it is organized
 
@@ -64,7 +64,7 @@ Questions and answers support Markdown, LaTeX formulas (`$a^2 + b^2 = c^2$`) and
 
 Today lists the exercises that are due. Those you are about to forget come first; topics are mixed.
 
-- engram checks exercises with a right answer (choice, typing, ordering…) itself. Before checking, say how sure you are: a lucky guess comes back sooner.
+- Engram checks exercises with a right answer (choice, typing, ordering…) itself. Before checking, say how sure you are: a lucky guess comes back sooner.
 - You rate flashcards, pictures and explanations yourself: Forgot, Hard, Recalled or Easy. Each button shows when the exercise comes back.
 - What you forget comes back in the same session a few minutes later. A new exercise is asked once more too, even after a right answer, to make it stick.
 - The counter "43 of 143" shows how many exercises you have gone through. Repeats are counted apart: "12 more to repeat", and after the first round "Repeats, 12 left".
@@ -79,7 +79,7 @@ Statistics shows how much you studied, how often you recall on the first try, wh
 
 ## Importing
 
-Import adds an engram pack (`.json`, or `.zip` with pictures), a CSV table or an Anki deck (`.apkg`). Before anything is added you see what goes in and what is left out.
+Import adds an Engram pack (`.json`, or `.zip` with pictures), a CSV table or an Anki deck (`.apkg`). Before anything is added you see what goes in and what is left out.
 
 AI is handy for writing exercises: the Import screen has a ready prompt. Copy it, fill in the topic and the number of exercises, send it with your notes to ChatGPT, Claude or another model, save the answer to a file and import it. The pack format is described in [import.md](import.md).
 
@@ -93,7 +93,7 @@ All data stays on your computer, in one SQLite file:
 | Windows | `%APPDATA%\io.github.airflech.engram`                     |
 | Linux   | `~/.local/share/io.github.airflech.engram`                |
 
-Once a day on start, engram saves a copy of the whole library into the `backups` subfolder and keeps the last 14. In Settings → Backups you can back up right away or restore the library from any copy. The current state is saved before a restore too.
+Once a day on start, Engram saves a copy of the whole library into the `backups` subfolder and keeps the last 14. In Settings → Backups you can back up right away or restore the library from any copy. The current state is saved before a restore too.
 
 ## Keys
 
@@ -111,11 +111,11 @@ Once a day on start, engram saves a copy of the whole library into the `backups`
 
 ## Language
 
-The interface is in English and Russian. Choose in Settings → Language; by default engram follows the system language. Your topics and exercises are not translated.
+The interface is in English and Russian. Choose in Settings → Language; by default Engram follows the system language. Your topics and exercises are not translated.
 
 Pressed the wrong button? "Undo answer" or ⌘Z / Ctrl+Z brings the exercise back as if you had not answered. You can undo several answers in a row, and the last one from the summary.
 
-Letter keys also work in non-Latin layouts. If you leave the editor without saving, engram asks before dropping what you entered.
+Letter keys also work in non-Latin layouts. If you leave the editor without saving, Engram asks before dropping what you entered.
 
 ## Theme and new exercises
 
@@ -127,4 +127,4 @@ The interface grows with the window. Set a fixed scale from 90% to 200% in Setti
 
 ## If something goes wrong
 
-Describe the problem in [Issues](https://github.com/airflech/engram/issues): what you did, what you expected, what happened, your engram version and system.
+Describe the problem in [Issues](https://github.com/airflech/engram/issues): what you did, what you expected, what happened, your Engram version and system.

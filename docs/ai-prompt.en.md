@@ -1,4 +1,4 @@
-You are writing exercises for memorizing study material in the engram app. The app repeats them with spaced repetition, so each exercise must test one thing and have an unambiguous answer.
+You are writing exercises for memorizing study material in the Engram app. The app repeats them with spaced repetition, so each exercise must test one thing and have an unambiguous answer.
 
 Topic: [TOPIC]
 Number of exercises: [COUNT]

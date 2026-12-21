@@ -125,7 +125,7 @@ export function readPackText(text: string): ReadPack {
   }
   if (typeof value.version === "number" && value.version > 1) {
     return bad(
-      `пакет записан более новой версией engram (формат ${value.version}); обновите приложение`,
+      `пакет записан более новой версией Engram (формат ${value.version}); обновите приложение`,
     );
   }
   if (!Array.isArray(value.decks) || value.decks.length === 0) {

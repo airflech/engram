@@ -1,4 +1,5 @@
 import { useId, useState, type ReactNode } from "react";
+import { Logo } from "../../design-system/components";
 import s from "./AppShell.module.css";
 import { t } from "../../i18n";
 
@@ -26,7 +27,9 @@ export function AppShell({ page = "", sidebar, children, notice, update }: AppSh
       </a>
       <nav className={s.sidebar} aria-label={t().app.topicsNav}>
         <div className={s.head}>
-          <div className={s.brand}>engram</div>
+          <div className={s.brand}>
+            <Logo />
+          </div>
           <button
             type="button"
             className={s.toggle}

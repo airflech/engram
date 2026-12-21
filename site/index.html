@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>engram — тренажёр памяти для любого предмета</title>
+    <title>Engram — тренажёр памяти для любого предмета</title>
     <meta
       name="description"
       content="Бесплатное приложение для macOS, Windows и Linux: интервальные повторения по FSRS, десять типов упражнений, импорт из Anki и упражнения, созданные ИИ."
@@ -14,7 +14,11 @@
   </head>
   <body>
     <header class="bar">
-      <a class="brand" href="./">engram</a>
+      <a class="brand" href="./" aria-label="Engram"
+        ><svg class="mark" viewBox="0 0 50 70" aria-hidden="true">
+          <path d="M6.5 6.5H43.5M6.5 35H18M35.5 35H36M6.5 63.5H7M25 63.5H25.5M43 63.5H43.5" /></svg
+        ><span aria-hidden="true">ngram</span></a
+      >
       <nav class="bar-links" aria-label="Ссылки">
         <a href="./en/" hreflang="en" lang="en">English</a>
         <a href="https://github.com/airflech/engram">GitHub</a>
@@ -38,7 +42,7 @@
           ></ol>
         </div>
         <p class="lead">
-          engram — тренажёр памяти для любого учебного материала. Вы записываете упражнения, а
+          Engram — тренажёр памяти для любого учебного материала. Вы записываете упражнения, а
           приложение возвращает каждое ровно тогда, когда вы начинаете его забывать.
         </p>
         <div class="actions">
@@ -92,7 +96,7 @@
             занятий, прогноз повторений и насколько прочно запомнен материал.
           </dd>
           <dt>Импорт из Anki и таблиц</dt>
-          <dd>Колоды .apkg, CSV и пакеты engram с картинками. Перед импортом видно, что войдёт.</dd>
+          <dd>Колоды .apkg, CSV и пакеты Engram с картинками. Перед импортом видно, что войдёт.</dd>
           <dt>Ваши данные у вас</dt>
           <dd>
             Без аккаунта и интернета. Всё хранится в файле на вашем компьютере, а копия библиотеки
@@ -105,7 +109,7 @@
         <div>
           <h2 id="ai-title">Упражнения из конспекта за минуту</h2>
           <p>
-            В engram есть готовый промпт для ChatGPT, Claude и других моделей. Вставьте тему и
+            В Engram есть готовый промпт для ChatGPT, Claude и других моделей. Вставьте тему и
             конспект, а ответ импортируйте: получатся упражнения разных типов, разложенные по темам.
           </p>
           <p>
@@ -149,7 +153,7 @@
         </table>
         <p class="note" data-soon hidden>
           Первый выпуск скоро появится на
-          <a href="https://github.com/airflech/engram/releases">странице выпусков</a>. А пока engram
+          <a href="https://github.com/airflech/engram/releases">странице выпусков</a>. А пока Engram
           можно попробовать в демо выше или собрать из исходников.
         </p>
         <p class="note" data-no-release hidden>
@@ -158,17 +162,28 @@
         </p>
         <p class="note">
           Установщики пока не подписаны сертификатами Apple и Microsoft, поэтому при первом запуске
-          система попросит подтверждение. Как это сделать за пару кликов, написано в
-          <a href="https://github.com/airflech/engram/blob/main/docs/guide.md#установка"
-            >руководстве</a
-          >. Обновления приложение ставит само и проверяет их подпись.
+          система попросит подтверждение. Это нужно один раз: обновления приложение ставит само и
+          проверяет их подпись.
         </p>
+        <ul class="note">
+          <li>
+            <b>macOS:</b> в окне «Файл не был открыт» нажмите «Готово», затем откройте «Системные
+            настройки» → «Конфиденциальность и безопасность» и внизу нажмите «Всё равно открыть».
+          </li>
+          <li><b>Windows:</b> нажмите «Подробнее» → «Выполнить в любом случае».</li>
+          <li>
+            <b>Linux:</b> команды для каждого пакета есть в
+            <a href="https://github.com/airflech/engram/blob/main/docs/guide.md#установка"
+              >руководстве</a
+            >.
+          </li>
+        </ul>
       </section>
     </main>
 
     <footer class="foot">
       <p>
-        engram — открытый проект под лицензией MIT.
+        Engram — открытый проект под лицензией MIT.
         <a href="https://github.com/airflech/engram/blob/main/docs/guide.md">Руководство</a>,
         <a href="https://github.com/airflech/engram/issues">сообщить о проблеме</a>.
       </p>

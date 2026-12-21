@@ -1,7 +1,7 @@
 import "./site.css";
 import { mix } from "../../ui/src/design-system/color";
 import { palettes, type ThemeName } from "../../ui/src/design-system/palette";
-import { detectOs, downloads, megabytes, version, type Os, type Release } from "./release";
+import { detectOs, downloads, megabytes, type Os, type Release } from "./release";
 import { learn, recallNow, review, type Memory } from "./trace";
 
 const lang = document.documentElement.lang || "ru";
@@ -69,31 +69,36 @@ document.addEventListener("visibilitychange", () => {
   if (!document.hidden) timer = window.setInterval(paint, 250);
 });
 
-// Downloads from the latest release; the page links to the releases list until it answers.
+// Downloads from the newest releases; the page links to the releases list until it answers.
 const table = $<HTMLTableElement>("[data-downloads]");
 const primary = $<HTMLAnchorElement>("[data-primary]");
 const os = detectOs(navigator.userAgent, navigator.platform);
+const byVersion = new Intl.Collator("en", { numeric: true }).compare;
 const osName = (o: Os) => table?.dataset[o] ?? o;
 
 if (primary && os) primary.textContent = primary.dataset[os] ?? primary.textContent;
 
-async function loadRelease() {
-  const res = await fetch("https://api.github.com/repos/airflech/engram/releases/latest", {
+async function loadReleases() {
+  const res = await fetch("https://api.github.com/repos/airflech/engram/releases?per_page=10", {
     headers: { Accept: "application/vnd.github+json" },
   });
-  if (res.status === 404) return null;
   if (!res.ok) throw new Error(String(res.status));
-  return (await res.json()) as Release | null;
+  return (await res.json()) as Release[];
 }
 
-loadRelease()
-  .then((release) => {
-    if (!release) {
+loadReleases()
+  .then((releases) => {
+    if (!releases.length) {
       $("[data-soon]")?.removeAttribute("hidden");
       return;
     }
-    const rows = downloads(release);
+    const rows = downloads(releases);
     if (!rows.length) throw new Error("no installers");
+    const newest =
+      rows
+        .map((d) => d.version)
+        .sort(byVersion)
+        .at(-1) ?? "";
     const body = table?.tBodies[0];
     body?.replaceChildren(
       ...rows.map((d) => {
@@ -103,7 +108,7 @@ loadRelease()
         const file = document.createElement("td");
         const a = document.createElement("a");
         a.href = d.url;
-        a.textContent = d.kind;
+        a.textContent = d.version === newest ? d.kind : `${d.kind} ${d.version}`;
         file.append(a);
         const size = document.createElement("td");
         size.textContent = megabytes(d.size, lang);
@@ -114,7 +119,7 @@ loadRelease()
     const mine = rows.find((d) => d.os === os);
     if (primary && mine) primary.href = mine.url;
     const v = $("[data-version]");
-    if (v) v.textContent = (v.dataset.label ?? "{v}").replace("{v}", version(release));
+    if (v) v.textContent = (v.dataset.label ?? "{v}").replace("{v}", mine?.version ?? newest);
   })
   .catch(() => {
     $("[data-no-release]")?.removeAttribute("hidden");

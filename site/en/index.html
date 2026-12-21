@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>engram — a memory trainer for any subject</title>
+    <title>Engram — a memory trainer for any subject</title>
     <meta
       name="description"
       content="A free app for macOS, Windows and Linux: FSRS spaced repetition, ten exercise types, Anki import and exercises written by AI."
@@ -14,7 +14,11 @@
   </head>
   <body>
     <header class="bar">
-      <a class="brand" href="./">engram</a>
+      <a class="brand" href="./" aria-label="Engram"
+        ><svg class="mark" viewBox="0 0 50 70" aria-hidden="true">
+          <path d="M6.5 6.5H43.5M6.5 35H18M35.5 35H36M6.5 63.5H7M25 63.5H25.5M43 63.5H43.5" /></svg
+        ><span aria-hidden="true">ngram</span></a
+      >
       <nav class="bar-links" aria-label="Links">
         <a href="../" hreflang="ru" lang="ru">Русский</a>
         <a href="https://github.com/airflech/engram">GitHub</a>
@@ -37,7 +41,7 @@
           ></ol>
         </div>
         <p class="lead">
-          engram is a memory trainer for any study material. You write exercises, and the app brings
+          Engram is a memory trainer for any study material. You write exercises, and the app brings
           each one back right when you start to forget it.
         </p>
         <div class="actions">
@@ -93,7 +97,7 @@
             streak, upcoming reviews and how firmly the material is learned.
           </dd>
           <dt>Import from Anki and tables</dt>
-          <dd>.apkg decks, CSV and engram packs with pictures. You see what goes in first.</dd>
+          <dd>.apkg decks, CSV and Engram packs with pictures. You see what goes in first.</dd>
           <dt>Your data stays yours</dt>
           <dd>
             No account, no internet needed. Everything lives in a file on your computer, and the
@@ -106,7 +110,7 @@
         <div>
           <h2 id="ai-title">Exercises from your notes in a minute</h2>
           <p>
-            engram comes with a ready prompt for ChatGPT, Claude and other models. Add your topic
+            Engram comes with a ready prompt for ChatGPT, Claude and other models. Add your topic
             and notes, import the answer, and you get exercises of different types sorted into
             topics.
           </p>
@@ -154,7 +158,7 @@
         <p class="note" data-soon hidden>
           The first release is coming soon to the
           <a href="https://github.com/airflech/engram/releases">releases page</a>. Meanwhile, try
-          engram in the demo above or build it from source.
+          Engram in the demo above or build it from source.
         </p>
         <p class="note" data-no-release hidden>
           Couldn’t load the file list. Every installer is on the
@@ -162,19 +166,28 @@
         </p>
         <p class="note">
           The installers aren’t signed with Apple and Microsoft certificates yet, so on first launch
-          your system asks you to confirm. The
-          <a href="https://github.com/airflech/engram/blob/main/docs/guide.en.md#installing"
-            >guide</a
-          >
-          shows how in a couple of clicks. The app installs updates itself and checks their
-          signature.
+          your system asks you to confirm. This is needed once: the app installs updates itself and
+          checks their signature.
         </p>
+        <ul class="note">
+          <li>
+            <b>macOS:</b> in the “Not Opened” window click Done, then open System Settings → Privacy
+            &amp; Security and click Open Anyway at the bottom.
+          </li>
+          <li><b>Windows:</b> click More info → Run anyway.</li>
+          <li>
+            <b>Linux:</b> commands for each package are in the
+            <a href="https://github.com/airflech/engram/blob/main/docs/guide.en.md#installing"
+              >guide</a
+            >.
+          </li>
+        </ul>
       </section>
     </main>
 
     <footer class="foot">
       <p>
-        engram is an open project under the MIT license.
+        Engram is an open project under the MIT license.
         <a href="https://github.com/airflech/engram/blob/main/docs/guide.en.md">Guide</a>,
         <a href="https://github.com/airflech/engram/issues">report a problem</a>.
       </p>

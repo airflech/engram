@@ -1,6 +1,6 @@
 # Security policy
 
-engram stores all data locally and makes no network requests of its own.
+Engram stores all data locally and makes no network requests of its own.
 
 ## Reporting a vulnerability
 

@@ -1,4 +1,4 @@
-# engram
+# Engram
 
 [![CI](https://github.com/airflech/engram/actions/workflows/ci.yml/badge.svg)](https://github.com/airflech/engram/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/airflech/engram/actions/workflows/codeql.yml/badge.svg)](https://github.com/airflech/engram/actions/workflows/codeql.yml)

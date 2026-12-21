@@ -4,6 +4,7 @@ export { InlineName, type InlineNameProps } from "./InlineName";
 export { Checkbox, type CheckboxProps } from "./Checkbox";
 export { Choice, type ChoiceOption, type ChoiceProps } from "./Choice";
 export { Kbd } from "./Kbd";
+export { Logo } from "./Logo";
 export { Matter, type MatterProps } from "./Matter";
 export { NumberForm, type NumberFormProps } from "./NumberForm";
 export { Menu, type MenuItem, type MenuProps } from "./Menu";

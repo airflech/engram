@@ -27,18 +27,34 @@ const release: Release = {
 
 describe("release", () => {
   it("offers installers only, one row per kind", () => {
-    expect(downloads(release).map((d) => `${d.os}:${d.kind}`)).toEqual([
+    expect(downloads([release]).map((d) => `${d.os}:${d.kind}`)).toEqual([
       "mac:dmg",
       "windows:setup.exe",
       "linux:deb",
       "linux:rpm",
       "linux:AppImage",
     ]);
-    expect(downloads(release)[1]?.url).toBe("https://example.test/engram_1.0.0_x64-setup.exe");
+    expect(downloads([release])[1]?.url).toBe("https://example.test/engram_1.0.0_x64-setup.exe");
   });
 
   it("skips kinds the release lacks", () => {
-    expect(downloads({ ...release, assets: [asset("engram_1.0.0_amd64.deb")] })).toHaveLength(1);
+    expect(downloads([{ ...release, assets: [asset("engram_1.0.0_amd64.deb")] }])).toHaveLength(1);
+  });
+
+  it("offers the previous version while a system is still building", () => {
+    const next = { ...release, tag_name: "v1.1.0", assets: [asset("Engram_1.1.0_x64-setup.exe")] };
+    const found = downloads([next, release]);
+    expect(found.find((d) => d.os === "windows")?.version).toBe("1.1.0");
+    expect(found.find((d) => d.os === "mac")?.version).toBe("1.0.0");
+  });
+
+  it("leaves drafts and pre-releases out", () => {
+    expect(
+      downloads([
+        { ...release, draft: true },
+        { ...release, prerelease: true },
+      ]),
+    ).toEqual([]);
   });
 
   it("reads the version from the tag", () => {

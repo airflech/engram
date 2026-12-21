@@ -64,9 +64,23 @@ main > section,
 
 .brand {
   color: var(--color-text);
-  font-weight: 650;
-  font-size: var(--text-lg);
+  font-weight: 700;
+  font-size: 1.75rem;
+  line-height: 1;
+  letter-spacing: -0.025em;
   text-decoration: none;
+}
+
+/* The E of three fading traces, as in the app (ui Logo.tsx). */
+.mark {
+  width: 0.5em;
+  height: 0.7em;
+  margin-right: 0.075em;
+  vertical-align: baseline;
+  fill: none;
+  stroke: var(--color-ink);
+  stroke-width: 13;
+  stroke-linecap: round;
 }
 
 .bar-links {

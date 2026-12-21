@@ -1,4 +1,4 @@
-/** Russian: the language engram was written in, and the reference for others. */
+/** Russian: the language Engram was written in, and the reference for others. */
 
 const plural = (n: number, one: string, few: string, many: string) => {
   const mod10 = n % 10;
@@ -427,7 +427,7 @@ export const ru = {
     fromFile: "Из файла",
     pickFile: "Выбрать файл",
     orDrop: "или перетащите его сюда",
-    formatEngram: "Пакет engram — .engram или .json",
+    formatEngram: "Пакет Engram — .engram или .json",
     formatAnki: "Колода Anki — .apkg",
     formatCsv: "Таблица карточек — .csv: вопрос, ответ и, если нужно, теги",
     withAi: "С помощью нейросети",
@@ -525,7 +525,7 @@ export const ru = {
       "«Авто» увеличивает интерфейс вместе с окном. С клавиатуры: Ctrl или ⌘ с «+», «−» и «0».",
     backups: "Резервные копии",
     backupsNote:
-      "Каждый день при запуске engram сохраняет копию всей библиотеки вместе с картинками и хранит последние 14. Восстановление заменяет библиотеку копией; текущее состояние перед этим тоже сохраняется.",
+      "Каждый день при запуске Engram сохраняет копию всей библиотеки вместе с картинками и хранит последние 14. Восстановление заменяет библиотеку копией; текущее состояние перед этим тоже сохраняется.",
     listFailed: "Не удалось прочитать папку с копиями.",
     backupSaved: "Копия сохранена",
     backupFailed: "Не удалось сохранить копию",
@@ -544,7 +544,7 @@ export const ru = {
     updates: "Обновления",
     installed: (v: string) => `Установлена версия ${v}. `,
     updatesNote:
-      "engram проверяет обновления при запуске и ставит их только с вашего согласия. Каждое обновление подписано, другое приложение не примет.",
+      "Engram проверяет обновления при запуске и ставит их только с вашего согласия. Каждое обновление подписано, другое приложение не примет.",
     released: (v: string) => `Вышла версия ${v}`,
     downloading: "Загрузка обновления",
     downloadingText: "Загружаем…",
