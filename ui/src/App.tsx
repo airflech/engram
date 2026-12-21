@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { NavigationProvider, useNavigation, type Route } from "./app/navigation";
 import { DeckScreen } from "./features/deck/DeckScreen";
+import { WaitingScreen } from "./features/assistant/WaitingScreen";
 import { ExerciseEditor } from "./features/editor/ExerciseEditor";
 import { GenerateScreen } from "./features/ai/GenerateScreen";
 import { ImportScreen } from "./features/import/ImportScreen";
@@ -166,6 +167,8 @@ function Main({ now }: { now: () => Date }) {
       return <GenerateScreen />;
     case "stats":
       return <StatsRoute now={now} />;
+    case "waiting":
+      return <WaitingScreen />;
     case "settings":
       return <SettingsScreen />;
     case "deck":

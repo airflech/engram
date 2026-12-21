@@ -180,6 +180,19 @@ export function Sidebar() {
         >
           {t().sidebar.stats}
         </button>
+        {state.summary.waiting.batches > 0 && (
+          <button
+            type="button"
+            className={s.today}
+            aria-current={route.name === "waiting" ? "page" : undefined}
+            onClick={() => go({ name: "waiting" })}
+          >
+            {t().waiting.title}
+            <span className={s.count}>
+              {state.summary.waiting.exercises || state.summary.waiting.batches}
+            </span>
+          </button>
+        )}
       </div>
 
       {spaces.map((space) => (

@@ -12,12 +12,20 @@ export interface TodayScreenProps {
   /** Omitted until study sessions exist; the button is then disabled. */
   onStart?: () => void;
   onMistakes?: () => void;
+  onWaiting?: () => void;
   onTopic?: (deckId: number) => void;
   /** Text of an exercise, to name the line under the pointer. */
   describe?: (exerciseId: number) => Promise<string>;
 }
 
-export function TodayScreen({ today, onStart, onMistakes, onTopic, describe }: TodayScreenProps) {
+export function TodayScreen({
+  today,
+  onStart,
+  onMistakes,
+  onWaiting,
+  onTopic,
+  describe,
+}: TodayScreenProps) {
   const { goal } = today;
   const nothingDue = today.dueCount === 0;
   useShortcut("Enter", () => onStart?.(), { enabled: Boolean(onStart) && !nothingDue });
@@ -60,6 +68,22 @@ export function TodayScreen({ today, onStart, onMistakes, onTopic, describe }: T
         )}
       </div>
 
+      {today.waiting.batches > 0 && (
+        <section className={s.mistakes} aria-labelledby="waiting-title">
+          <h2 id="waiting-title" className={s.sectionTitle}>
+            {t().waiting.title}
+          </h2>
+          <p className={s.lead}>{t().waiting.notice(today.waiting.exercises)}</p>
+          <Button
+            variant="quiet"
+            className={s.mistakesButton}
+            onClick={onWaiting}
+            disabled={!onWaiting}
+          >
+            {t().waiting.look}
+          </Button>
+        </section>
+      )}
       {today.fading.length > 0 && (
         <section className={s.fading} aria-labelledby="fading-title">
           <h2 id="fading-title" className={s.sectionTitle}>

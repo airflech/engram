@@ -12,7 +12,10 @@ import type {
   Answer,
   AnswerResult,
   AppInfo,
+  BatchId,
+  BatchView,
   CommandError,
+  Connection,
   DeckId,
   ErrorKind,
   Exercise,
@@ -24,6 +27,7 @@ import type {
   ImportTarget,
   Ink,
   IntervalPreview,
+  McpAccess,
   MediaInfo,
   Issue,
   QueueCard,
@@ -31,6 +35,9 @@ import type {
   SpaceId,
   Stats,
   TodaySummary,
+  UndoReport,
+  UndoView,
+  WaitingBatch,
 } from "./bindings";
 
 export type * from "./bindings";
@@ -150,6 +157,27 @@ export const api = {
     call<ImportPreview>("ai_generate", { prompt, progress: new Channel<number>(onProgress) }),
   /** Stop the writing in progress, if any; it fails with `stopped`. */
   aiStop: () => call<null>("ai_stop"),
+
+  /** A number that changes when an AI program changed the library. */
+  outsideChanges: () => call<number>("outside_changes"),
+  /** What AI programs connected over MCP may do. */
+  mcpAccess: () => call<McpAccess>("mcp_access"),
+  setMcpAccess: (access: McpAccess) => call<null>("set_mcp_access", { access }),
+  /** What to paste into the settings of an AI program. */
+  mcpConnection: () => call<Connection>("mcp_connection"),
+  /** Additions of AI programs that are in the library, newest first. */
+  mcpBatches: () => call<BatchView[]>("mcp_batches"),
+  /** What `undoMcpBatch` would remove; changes nothing. */
+  previewMcpUndo: (id: BatchId) => call<UndoView>("preview_mcp_undo", { id }),
+  /** Without `everything`, exercises the learner answered or changed stay. */
+  undoMcpBatch: (id: BatchId, everything: boolean) =>
+    call<UndoReport>("undo_mcp_batch", { id, everything }),
+  /** Additions that wait for the learner, oldest first. */
+  mcpWaiting: () => call<WaitingBatch[]>("mcp_waiting"),
+  /** Let an addition in, except the exercises at positions `without`; returns how many entered. */
+  acceptMcpBatch: (id: BatchId, without: number[]) =>
+    call<number>("accept_mcp_batch", { id, without }),
+  discardMcpBatch: (id: BatchId) => call<null>("discard_mcp_batch", { id }),
 
   /** URL of a stored picture on the app's `media:` protocol. */
   mediaUrl: (name: string) => convertFileSrc(name, "media"),

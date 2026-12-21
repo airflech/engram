@@ -624,4 +624,70 @@ export const en: Messages = {
     installFailed: "Couldn’t install the update. Try again later.",
     desktopOnly: "Updates are available in the installed app.",
   },
+  mcp: {
+    title: "Connect an AI program",
+    note: "Claude and other programs that support MCP will be able to look at your topics and exercises, see what is slipping and add new material. They can’t delete or change your exercises, answer for you or move your reviews.",
+    privacy:
+      "Everything a program reads goes to the service of its model: Claude, for example, sends it to Anthropic. Engram itself sends nothing over the internet for this. Keep private material out of it: you can share chosen topics only.",
+    allow: "Allow access",
+    scope: "What is shared",
+    wholeLibrary: "The whole library",
+    chosenTopics: "Chosen topics only",
+    chosenNote:
+      "A topic is shared with its subtopics. The program also sees the name of the space, but no other topics. It can create new topics only inside the chosen ones.",
+    noneChosen: "Nothing is chosen yet, so a program sees nothing and can add nothing.",
+    reviewFirst: "Show me what they add first",
+    reviewNote: "New exercises will wait for you and stay out of reviews until you accept them.",
+    saveFailed: "Couldn’t save the setting. Try again.",
+    howTo: "How to connect",
+    configNote:
+      "In Claude open “Settings → Developer → Edit Config”, paste this text into the file and restart Claude. If the file already has mcpServers, add only the “engram” part to it. In other programs look for the MCP section. Engram itself may be closed.",
+    commandNote: "Run this command in a terminal.",
+    copyConfig: "Copy the settings",
+    copyCommand: "Copy the command",
+    copied: "Copied",
+    copyFailed: "Couldn’t copy. Select the text and copy it yourself.",
+    temporary:
+      "Engram is running from a temporary folder, so the program won’t find it next time. Move Engram to Applications, open it from there and come back here.",
+    toWaiting: "See what is waiting for you",
+    someProgram: "AI program",
+    additions: "What programs added",
+    and: " and ",
+    undo: "Undo…",
+    undoOf: (place: string, when: string) => `Undo the addition to “${place}” of ${when}`,
+    undoTitle: "Undo this addition?",
+    undoConfirm: "Remove the addition",
+    willRemove: (what: string) => `This will be removed from the library: ${what}.`,
+    nothingToRemove: "You have answered or changed everything left of this addition.",
+    topicsStay: "Topics that you changed or that hold anything else will stay.",
+    willKeep: (n: number) =>
+      `${exercises(n)} will stay, because you have answered or changed ${n === 1 ? "it" : "them"}. From then on ${n === 1 ? "it counts" : "they count"} as added by you.`,
+    removeKept: (n: number) =>
+      `Remove ${n === 1 ? "this" : "these"} ${exercises(n)} too, with the answers`,
+    undone: (what: string) => `Removed: ${what}`,
+    undoFailed: "Couldn’t undo the addition. Try again.",
+  },
+  waiting: {
+    title: "Waiting for you",
+    notice: (n: number) =>
+      n > 0
+        ? `An AI program suggests ${exercises(n)}. They stay out of reviews until you accept them.`
+        : "An AI program suggests a new topic.",
+    look: "Have a look",
+    lead: "AI programs suggested these. Untick what you don’t need. Until you decide, these exercises are in neither reviews nor counts.",
+    answer: "Answer",
+    empty: "Nothing is waiting for you.",
+    loadFailed: "Couldn’t load the list. Open this page again.",
+    newTopics: (names: string[]) =>
+      `${names.length === 1 ? "New topic" : "New topics"}: ${names.map((x) => `“${x}”`).join(", ")}.`,
+    add: (n: number) => `Add ${exercises(n)}`,
+    createTopic: "Create the topic",
+    added: (n: number) => `Added ${exercises(n)}`,
+    nothingNew: "Done. There were no new exercises.",
+    discard: "Don’t add",
+    discardTitle: "Delete this suggestion?",
+    discardText: "Its exercises won’t enter the library.",
+    discarded: "Suggestion deleted",
+    failed: "That didn’t work. The list is up to date now, try again.",
+  },
 };
