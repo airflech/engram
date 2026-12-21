@@ -14,6 +14,15 @@ const preview = () => screen.getByRole("complementary", { name: "Предпро�
 const reject = (error: ApiError) => () => Promise.reject(error);
 
 describe("ExerciseEditor", () => {
+  it("adds every tag of a pasted list", async () => {
+    const { user } = renderApp({ route: NEW });
+    const tags = await screen.findByLabelText("Теги");
+    await user.click(tags);
+    await user.paste("химия, металлы, экзамен,");
+    for (const tag of ["#химия", "#металлы", "#экзамен"])
+      expect(screen.getByText(tag)).toBeInTheDocument();
+  });
+
   it("creates a flashcard with a formula, tags and a live preview", async () => {
     const { user, container, backend } = renderApp({ route: NEW });
     expect(

@@ -15,9 +15,13 @@ const same = (a: string, b: string) => a.toLocaleLowerCase("ru") === b.toLocaleL
 export function TagInput({ tags, onChange, suggestions = [] }: TagInputProps) {
   const [draft, setDraft] = useState("");
   const id = useId();
-  const add = (raw: string) => {
-    const tag = raw.trim().replace(/^#+/, "").trim();
-    if (tag && !tags.some((t) => same(t, tag))) onChange([...tags, tag]);
+  const add = (...raw: string[]) => {
+    const next = [...tags];
+    for (const x of raw) {
+      const tag = x.trim().replace(/^#+/, "").trim();
+      if (tag && !next.some((t) => same(t, tag))) next.push(tag);
+    }
+    if (next.length > tags.length) onChange(next);
     setDraft("");
   };
   return (
@@ -47,7 +51,7 @@ export function TagInput({ tags, onChange, suggestions = [] }: TagInputProps) {
           placeholder={tags.length ? "" : t().editor.tagsPlaceholder}
           onChange={(e) => {
             const value = e.target.value;
-            if (value.includes(",")) value.split(",").slice(0, -1).forEach(add);
+            if (value.includes(",")) add(...value.split(",").slice(0, -1));
             setDraft(value.includes(",") ? (value.split(",").pop() ?? "") : value);
           }}
           onKeyDown={(e) => {
