@@ -67,6 +67,16 @@ export const en: Messages = {
     chance: (percent: string) => `You’ll recall it with a ${percent} chance`,
     topicItem: (name: string, state: string, due: number) => `${name}: ${state}, ${due} due today`,
   },
+  inks: { blue: "Blue", red: "Red", green: "Green", violet: "Violet", amber: "Amber" },
+  print: {
+    label: (n: number, percent: number | null) =>
+      `Memory print: ${exercises(n)}` + (percent === null ? "" : `, you remember ${percent}% now`),
+    about:
+      "This is your memory print: every line is an exercise. What you forget crumbles into dots, and a review makes the line whole.",
+    point: "Point at any line",
+    recall: (percent: number) => `you remember it at ${percent}%`,
+    fresh: "not reviewed yet",
+  },
   progress: { of: (a: number, b: number) => `${a} of ${b}` },
   occlusion: { labels: "Labels", hidden: "Hidden labels", picture: "Diagram" },
   sidebar: {
@@ -95,7 +105,7 @@ export const en: Messages = {
     deleteMenu: "Delete…",
     saved: (file: string) => `Saved to “${file}”.`,
     saveFailed: "Couldn’t save the file. Try again or choose another folder.",
-    legend: "The paler a topic, the more of it you’ve forgotten.",
+    legend: "The more dots in a topic’s print, the more of it you’ve forgotten.",
     palette: "finds topics and commands",
     deleteSpaceTitle: (name: string) => `Delete the space “${name}”?`,
     deleteSpace: "Delete space",
@@ -166,6 +176,8 @@ export const en: Messages = {
     dueToday: (n: number) => `${n} due today`,
     add: "Add exercise",
     reviewAll: "Review the whole topic",
+    ink: "Topic colour",
+    inkFailed: "Couldn’t change the colour. Try again.",
     subtopics: "Subtopics",
     exercises: "Exercises",
     loadFailed: "Couldn’t load the exercises. Open the topic again.",
@@ -531,6 +543,9 @@ export const en: Messages = {
       r === null
         ? "Your recall rate appears once exercises come back for review."
         : `Over the last 30 days you recalled ${Math.round(r * 100)}% of the exercises that came back for review.`,
+    growth: "How your print grew",
+    growthNote: "Every new exercise adds a line. The colour shows its topic.",
+    now: "Now",
     activity: "Study traces",
     activityNote: "The denser a mark, the more you reviewed that day.",
     weekdays: ["Mon", "", "Wed", "", "Fri", "", ""],

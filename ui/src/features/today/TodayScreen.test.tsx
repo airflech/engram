@@ -19,7 +19,7 @@ describe("TodayScreen", () => {
 
   it("lists fading exercises with their trace and due state", () => {
     render(<TodayScreen today={sampleToday} onStart={() => {}} />);
-    const section = screen.getByRole("region", { name: "Бледнеет быстрее всего" });
+    const section = screen.getByRole("region", { name: "Забывается быстрее всего" });
     const rows = within(section).getAllByRole("listitem");
     expect(rows).toHaveLength(3);
     const first = rows[0] as HTMLElement;

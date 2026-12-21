@@ -1,16 +1,18 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigation, type StudySource } from "../../app/navigation";
-import { Button, Progress } from "../../design-system/components";
+import { Button, Print, Progress } from "../../design-system/components";
 import { useBackend } from "../../lib/backend";
 import type { Answer, DeckId, ExerciseId, QueueCard } from "../../lib/bindings";
 import { previewText } from "../../lib/exercise";
 import { withMod } from "../../lib/keys";
 import { useShortcut } from "../../lib/useShortcut";
 import { useLibrary } from "../library/library";
-import { findDeck, pathOf } from "../library/tree";
+import { strokesOf } from "../library/print";
+import { findDeck, pathOf, subtree } from "../library/tree";
 import { Card } from "./Card";
 import {
   counter,
+  recalledNow,
   current,
   finished,
   next,
@@ -113,6 +115,22 @@ export function SessionRoute({ now, source }: { now: () => Date; source?: StudyS
       : "";
   };
 
+  // The print behind the work: what is answered becomes whole at once.
+  const summary = state.status === "ready" ? state.summary : null;
+  const answered = session?.answered;
+  const strokes = useMemo(() => {
+    if (!summary) return [];
+    const at = source?.type === "deck" ? findDeck(summary, source.deckId) : null;
+    return strokesOf(summary, {
+      recalled: recalledNow(answered ?? []),
+      ...(at && { decks: new Set(subtree(at.space, at.deck.id).map((d) => d.id)) }),
+    });
+  }, [summary, answered, source]);
+  const strokeOf = (id: ExerciseId | undefined) => {
+    const i = id === undefined ? -1 : strokes.findIndex((x) => x.ids.includes(id));
+    return i < 0 ? undefined : i;
+  };
+
   if (load.status === "loading")
     return (
       <p className={s.status} role="status">
@@ -144,6 +162,7 @@ export function SessionRoute({ now, source }: { now: () => Date; source?: StudyS
     return (
       <Summary
         session={session}
+        print={strokes.length > 0 && <Print strokes={strokes} className={s.donePrint} />}
         title={words.doneTitle}
         problem={problem}
         onDone={leave}
@@ -159,8 +178,20 @@ export function SessionRoute({ now, source }: { now: () => Date; source?: StudyS
   const extra =
     count.phase === "first" && count.toRepeat > 0 ? t().session.toRepeat(count.toRepeat) : "";
   const card = current(session) as QueueCard;
+  const ink = summary ? findDeck(summary, card.exercise.deckId)?.deck.ink : undefined;
+  const focus = strokeOf(card.exercise.id);
+  const healed = last && last.rating !== "again" ? strokeOf(last.id) : undefined;
   return (
-    <div className={s.screen}>
+    <div className={s.screen} data-ink={ink}>
+      {strokes.length > 0 && (
+        <div className={s.art}>
+          <Print
+            strokes={strokes.map((x) => ({ retention: x.retention }))}
+            {...(focus !== undefined && { now: focus })}
+            {...(healed !== undefined && { healed })}
+          />
+        </div>
+      )}
       <header className={s.bar}>
         <Button variant="quiet" shortcut="Esc" onClick={stop}>
           {t().session.finish}
@@ -204,10 +235,13 @@ export function SessionRoute({ now, source }: { now: () => Date; source?: StudyS
   );
 }
 
-function Centered({ children }: { children: React.ReactNode }) {
+function Centered({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
   return (
     <div className={s.screen}>
-      <main className={s.centered}>{children}</main>
+      <main className={s.finish} data-aside={aside ? "" : undefined}>
+        <div className={s.centered}>{children}</div>
+        {aside}
+      </main>
     </div>
   );
 }
@@ -215,12 +249,14 @@ function Centered({ children }: { children: React.ReactNode }) {
 function Summary({
   session,
   title,
+  print,
   problem,
   onDone,
   onUndo,
 }: {
   session: Session;
   title: string;
+  print: ReactNode;
   problem: string | null;
   onDone: () => void;
   onUndo: () => void;
@@ -231,7 +267,7 @@ function Summary({
     .size;
   const byId = new Map<ExerciseId, QueueCard>(session.cards.map((c) => [c.exercise.id, c]));
   return (
-    <Centered>
+    <Centered aside={print}>
       <h1 className={s.doneTitle}>{left ? t().session.interrupted : title}</h1>
       <p className={s.doneText}>
         {t().session.summary(sum.exercises, sum.minutes, sum.firstTry, left)}

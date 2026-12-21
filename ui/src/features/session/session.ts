@@ -73,6 +73,11 @@ export function undo(s: Session): Session {
   };
 }
 
+/** Recall right after the answers given: whole when remembered, almost gone when not. */
+export function recalledNow(answered: readonly Answered[]): Map<ExerciseId, number> {
+  return new Map(answered.map((a) => [a.id, a.rating === "again" ? 0.05 : 1]));
+}
+
 export type Counter =
   /** Going through the exercises: the total stays put, repeats are counted apart. */
   | { phase: "first"; at: number; total: number; toRepeat: number }

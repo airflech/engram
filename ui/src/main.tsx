@@ -3,13 +3,12 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import "./design-system/tokens.css";
-import { sampleLibrary } from "./fixtures/library";
+import { demoLibrary } from "./fixtures/demo";
 import { api } from "./lib/api";
 import { createMemoryBackend } from "./lib/memoryBackend";
 import { savedTheme, showTheme } from "./lib/theme";
 import { defaultUpdater } from "./lib/updates";
 import { defaultZoomer } from "./lib/zoom";
-import { sampleLibraryEn } from "./fixtures/library.en";
 import { LOCALES, preferredLocale } from "./i18n";
 
 showTheme(savedTheme());
@@ -23,9 +22,7 @@ const desktop = isTauri();
 const asked = new URLSearchParams(location.search).get("lang");
 const pageLocale = LOCALES.find((l) => l.value === asked)?.value;
 const locale = desktop ? undefined : pageLocale;
-const backend = desktop
-  ? api
-  : createMemoryBackend((locale ?? preferredLocale()) === "en" ? sampleLibraryEn : sampleLibrary);
+const backend = desktop ? api : createMemoryBackend(demoLibrary(locale ?? preferredLocale()));
 
 const updater = defaultUpdater();
 const zoomer = defaultZoomer();

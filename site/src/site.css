@@ -221,9 +221,9 @@ main > section + section {
 }
 
 .button.primary {
-  border-color: var(--color-ink);
-  background: var(--color-ink);
-  color: var(--color-on-ink);
+  border-color: var(--color-text);
+  background: var(--color-text);
+  color: var(--color-paper);
 }
 
 .button.primary:hover {

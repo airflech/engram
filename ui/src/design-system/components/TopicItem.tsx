@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
-import { palettes } from "../palette";
-import { retentionInk, retentionLabel, type Retention } from "../retention";
+import type { Ink } from "../ink";
+import { retentionLabel, type Retention } from "../retention";
+import { MiniPrint } from "./MiniPrint";
 import s from "./TopicItem.module.css";
 import { t } from "../../i18n";
 
@@ -8,8 +9,9 @@ export interface TopicItemProps {
   name: string;
   /** Exercises due today. */
   due: number;
-  /** Average predicted recall of the topic, 0..1. Drives the ink fade. `null` until anything in it was reviewed. */
+  /** Average predicted recall of the topic, 0..1. Drives how whole its print is. `null` until anything in it was reviewed. */
   retention: Retention | null;
+  ink: Ink;
   /** Nesting depth in the topic tree, from 0. */
   depth?: number;
   current?: boolean;
@@ -19,26 +21,20 @@ export interface TopicItemProps {
 }
 
 /**
- * A topic in the sidebar. Its name is written in ink that fades as the
- * topic is forgotten, so what needs review shows without reading numbers.
+ * A topic in the sidebar. Its print crumbles into dots as the topic is
+ * forgotten, so what needs review shows without reading numbers.
  */
 export function TopicItem({
   name,
   due,
   retention,
+  ink,
   depth = 0,
   current = false,
   onSelect,
   actions,
 }: TopicItemProps) {
-  // A topic nothing was learned in yet is written in plain text: not faded, not fresh ink.
-  const style = {
-    "--retention-light":
-      retention === null ? palettes.light.text : retentionInk(retention, palettes.light),
-    "--retention-dark":
-      retention === null ? palettes.dark.text : retentionInk(retention, palettes.dark),
-    "--depth": depth,
-  } as CSSProperties;
+  const style = { "--depth": depth } as CSSProperties;
   const state = retention === null ? t().retention.fresh : retentionLabel(retention);
   return (
     <li className={s.item} style={style} data-nested={depth > 0 ? "" : undefined}>
@@ -49,6 +45,7 @@ export function TopicItem({
         aria-label={t().retention.topicItem(name, state, due)}
         onClick={onSelect}
       >
+        <MiniPrint ink={ink} retention={retention} className={s.print} />
         <span className={s.name}>{name}</span>
         {due > 0 && <span className={s.due}>{due}</span>}
       </button>

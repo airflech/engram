@@ -6,7 +6,7 @@
 //! by the `bindings_are_up_to_date` test.
 
 use crate::AppState;
-use engram_core::{DeckId, Exercise, ExerciseId, Issue, MediaInfo, Rating, SpaceId};
+use engram_core::{DeckId, Exercise, ExerciseId, Ink, Issue, MediaInfo, Rating, SpaceId};
 use engram_service::{
     Answer, AnswerResult, Engram, ExportTarget, ImportPreview, ImportReport, ImportTarget,
     PackFile, QueueItem, ServiceError, Stats, TodaySummary,
@@ -357,7 +357,7 @@ mod handlers {
     use super::{
         ops, with, Answer, AnswerResult, AppInfo, AppState, CommandError, DeckId, ErrorKind,
         Exercise, ExerciseId, ExerciseView, ExportTarget, ImportPreview, ImportReport,
-        ImportTarget, IntervalPreview, MediaInfo, QueueCard, Res, SpaceId, Stats, Timestamp,
+        ImportTarget, Ink, IntervalPreview, MediaInfo, QueueCard, Res, SpaceId, Stats, Timestamp,
         TodaySummary,
     };
     use crate::ai::{self, AiSetup};
@@ -494,6 +494,11 @@ mod handlers {
     #[tauri::command]
     pub fn rename_deck(state: State<'_>, id: DeckId, name: String) -> Res<()> {
         with(&state, |a| Ok(a.storage().rename_deck(id, &name)?))
+    }
+
+    #[tauri::command]
+    pub fn set_deck_ink(state: State<'_>, id: DeckId, ink: Ink) -> Res<()> {
+        with(&state, |a| Ok(a.storage().set_deck_ink(id, ink)?))
     }
 
     #[tauri::command]
@@ -810,7 +815,7 @@ mod tests {
         assert_eq!(info.spaces, 1);
         assert_eq!(
             serde_json::to_value(info).unwrap(),
-            serde_json::json!({ "version": engram_core::VERSION, "schemaVersion": 4, "spaces": 1 })
+            serde_json::json!({ "version": engram_core::VERSION, "schemaVersion": 5, "spaces": 1 })
         );
     }
 
@@ -984,6 +989,8 @@ mod tests {
             s::AnswerResult::decl(&cfg),
             s::TodaySummary::decl(&cfg),
             s::SpaceSummary::decl(&cfg),
+            c::Ink::decl(&cfg),
+            s::Mark::decl(&cfg),
             s::DeckSummary::decl(&cfg),
             s::FadingItem::decl(&cfg),
             engram_ai::Protocol::decl(&cfg),

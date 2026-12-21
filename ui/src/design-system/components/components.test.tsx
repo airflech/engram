@@ -3,8 +3,6 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { expectAccessible } from "../../test/axe";
-import { palettes } from "../palette";
-import { retentionInk } from "../retention";
 import { Button, Choice, Progress, TextField, TopicItem, Trace } from ".";
 
 describe("Button", () => {
@@ -111,7 +109,7 @@ describe("Trace", () => {
 });
 
 describe("TopicItem", () => {
-  it("colors the name by retention and announces its state", async () => {
+  it("draws a print that crumbles with retention and announces its state", async () => {
     const onSelect = vi.fn();
     const { container } = render(
       <ul>
@@ -119,6 +117,7 @@ describe("TopicItem", () => {
           name="Цикл Кребса"
           due={15}
           retention={0.18}
+          ink="green"
           depth={1}
           current
           onSelect={onSelect}
@@ -129,9 +128,9 @@ describe("TopicItem", () => {
     expect(button).toHaveAttribute("aria-current", "page");
     const li = button.closest("li");
     expect(li).toHaveAttribute("data-nested");
-    expect(li?.style.getPropertyValue("--retention-light")).toBe(
-      retentionInk(0.18, palettes.light),
-    );
+    const line = li?.querySelector("svg path");
+    expect(li?.querySelector("svg")?.getAttribute("style")).toContain("--color-topic-green");
+    expect(line).toHaveAttribute("stroke-dasharray");
     await userEvent.click(button);
     expect(onSelect).toHaveBeenCalledOnce();
     await expectAccessible(container);
@@ -140,7 +139,7 @@ describe("TopicItem", () => {
   it("hides the counter when nothing is due", () => {
     render(
       <ul>
-        <TopicItem name="Латынь" due={0} retention={0.9} />
+        <TopicItem name="Латынь" due={0} retention={0.9} ink="blue" />
       </ul>,
     );
     const button = screen.getByRole("button");

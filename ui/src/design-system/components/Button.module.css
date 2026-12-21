@@ -3,9 +3,10 @@
   align-items: center;
   gap: var(--space-3);
   border: 0;
-  border-radius: var(--radius-md);
-  padding: 14px 22px;
-  font: 600 var(--text-md) / 1.2 var(--font-ui);
+  border-radius: 14px;
+  padding: 15px 24px;
+  font: 650 var(--text-md) / 1.2 var(--font-ui);
+  white-space: nowrap;
   cursor: pointer;
   transition:
     transform var(--duration-fast) var(--ease-out),
@@ -13,7 +14,7 @@
 }
 
 .button:active:not(:disabled) {
-  transform: translateY(1px);
+  transform: scale(0.98);
 }
 
 .button:disabled {
@@ -22,13 +23,13 @@
 }
 
 .ink {
-  background: var(--color-ink);
-  color: var(--color-on-ink);
+  background: var(--color-text);
+  color: var(--color-paper);
 }
 
 .graphite {
-  background: var(--color-text);
-  color: var(--color-paper);
+  background: var(--color-ink-wash);
+  color: var(--color-text);
 }
 
 /* Destructive confirmation inside a dialog; never the main action on a screen. */

@@ -41,7 +41,9 @@ Engram checks for updates on start and offers to install a new version. Updates 
 - An **exercise** is one thing to remember. Several short exercises work better than one long one.
 - **Tags** let you review across topics, for example everything tagged "exam".
 
-A topic's name shows how well you remember it: a fresh topic is written in bright ink, a forgotten one in faded ink.
+Every topic has its own colour and a small print beside its name. Whole lines mean you remember the topic, dots mean it is being forgotten. You can change the colour on the topic's page.
+
+The large print on the Today screen is your whole memory: every line is an exercise. A thin line has not been reviewed yet, a thick one is remembered, and a forgotten one crumbles into dots until you review it. Point at a line to see the exercise, click it to open the topic. In a library of more than 300 exercises, neighbours of one topic share a line.
 
 ## Exercise types
 

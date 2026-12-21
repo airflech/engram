@@ -19,7 +19,7 @@ pub use packs::{
 };
 pub use queue::{interleave, QueueItem};
 pub use stats::{Goal, Maturity, Stats, ACTIVITY_DAYS, DEFAULT_GOAL, FORECAST_DAYS, MAX_GOAL};
-pub use summary::{DeckSummary, FadingItem, SpaceSummary, TodaySummary};
+pub use summary::{DeckSummary, FadingItem, Mark, SpaceSummary, TodaySummary};
 
 use engram_core::{
     grade, rating_for, Confidence, ExerciseId, GradeError, Outcome, Rating, Response,

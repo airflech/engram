@@ -1,9 +1,4 @@
-/**
- * Small color toolkit for the design system: mixing in OKLab (perceptually
- * even, so a fade looks linear to the eye) and WCAG contrast checks.
- * Done in TS rather than CSS color-mix() so it works in older WebViews and
- * can be unit-tested.
- */
+/** Small color toolkit for the design system: WCAG contrast checks. */
 
 export type Rgb = readonly [number, number, number];
 
@@ -26,40 +21,12 @@ const toLinear = (c: number) => {
   const v = c / 255;
   return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
 };
-const linearToSrgb = (v: number) =>
-  255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
 
-function rgbToOklab([r, g, b]: Rgb): Rgb {
-  const [lr, lg, lb] = [toLinear(r), toLinear(g), toLinear(b)];
-  const l = Math.cbrt(0.4122214708 * lr + 0.5363325363 * lg + 0.0514459929 * lb);
-  const m = Math.cbrt(0.2119034982 * lr + 0.6806995451 * lg + 0.1073969566 * lb);
-  const s = Math.cbrt(0.0883024619 * lr + 0.2817188376 * lg + 0.6299787005 * lb);
-  return [
-    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
-    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
-    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
-  ];
-}
-
-function oklabToRgb([L, a, b]: Rgb): Rgb {
-  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
-  const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
-  const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
-  return [
-    linearToSrgb(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s),
-    linearToSrgb(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s),
-    linearToSrgb(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s),
-  ];
-}
-
-/** Mix two colors in OKLab; `t` = 0 gives `from`, 1 gives `to`. */
-export function mix(from: string, to: string, t: number): string {
-  const k = Math.min(1, Math.max(0, t));
-  const a = rgbToOklab(parseHex(from));
-  const b = rgbToOklab(parseHex(to));
-  return toHex(
-    oklabToRgb([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]),
-  );
+/** What `top` at `alpha` looks like over `below`, as the browser paints it. */
+export function blend(top: string, below: string, alpha: number): string {
+  const [a, b] = [parseHex(top), parseHex(below)];
+  const part = (i: 0 | 1 | 2) => a[i] * alpha + b[i] * (1 - alpha);
+  return toHex([part(0), part(1), part(2)]);
 }
 
 /** WCAG 2 relative luminance. */

@@ -118,6 +118,7 @@ export function Sidebar() {
             name={deck.name}
             due={deck.due}
             retention={deck.retention}
+            ink={deck.ink}
             depth={deck.depth}
             current={deck.id === currentDeck}
             onSelect={() => go({ name: "deck", deckId: deck.id })}

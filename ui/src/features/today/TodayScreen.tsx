@@ -1,6 +1,8 @@
-import { Button, Progress } from "../../design-system/components";
+import { useEffect, useMemo, useState } from "react";
+import { Button, Print, Progress, Trace } from "../../design-system/components";
+import { inkStyle } from "../../design-system/ink";
 import { useShortcut } from "../../lib/useShortcut";
-import { Trace } from "../../design-system/components";
+import type { LibraryStroke } from "../library/print";
 import { formatDay, goalText, headline, overdueText, streakText, type TodaySummary } from "./model";
 import s from "./TodayScreen.module.css";
 import { t } from "../../i18n";
@@ -10,39 +12,74 @@ export interface TodayScreenProps {
   /** Omitted until study sessions exist; the button is then disabled. */
   onStart?: () => void;
   onMistakes?: () => void;
+  onTopic?: (deckId: number) => void;
+  /** Text of an exercise, to name the line under the pointer. */
+  describe?: (exerciseId: number) => Promise<string>;
 }
 
-export function TodayScreen({ today, onStart, onMistakes }: TodayScreenProps) {
+export function TodayScreen({ today, onStart, onMistakes, onTopic, describe }: TodayScreenProps) {
   const { goal } = today;
   const nothingDue = today.dueCount === 0;
   useShortcut("Enter", () => onStart?.(), { enabled: Boolean(onStart) && !nothingDue });
   return (
     <div className={s.today}>
-      <p className={s.date}>{formatDay(today.date)}</p>
-      <h1 className={s.headline}>{headline(today.dueCount, today.minutes)}</h1>
-      {nothingDue ? (
-        <p className={s.note}>{t().today.nothingDue}</p>
-      ) : (
-        <>
-          <Button className={s.start} shortcut="Enter" onClick={onStart} disabled={!onStart}>
-            {t().today.start}
-          </Button>
-          <p className={s.note}>{t().today.order}</p>
-        </>
-      )}
-
-      {(goal.daily > 0 || goal.streak > 0) && (
-        <div className={s.goal}>
-          {goal.daily > 0 && (
+      <div className={s.hero} data-print={today.print.length > 0 ? "" : undefined}>
+        <div>
+          <p className={s.date}>{formatDay(today.date)}</p>
+          <h1 className={s.headline}>{headline(today.dueCount, today.minutes)}</h1>
+          {nothingDue ? (
+            <p className={s.note}>{t().today.nothingDue}</p>
+          ) : (
             <>
-              <Progress value={goal.done} max={goal.daily} label={t().today.goal} />
-              <p className={s.goalText}>{goalText(goal)}</p>
+              <Button className={s.start} shortcut="Enter" onClick={onStart} disabled={!onStart}>
+                {t().today.start}
+              </Button>
+              <p className={s.note}>{t().today.order}</p>
             </>
           )}
-          {goal.streak > 0 && <p className={s.streak}>{streakText(goal.streak)}</p>}
-        </div>
-      )}
 
+          {(goal.daily > 0 || goal.streak > 0) && (
+            <div className={s.goal}>
+              {goal.daily > 0 && (
+                <>
+                  <Progress value={goal.done} max={goal.daily} label={t().today.goal} />
+                  <p className={s.goalText}>{goalText(goal)}</p>
+                </>
+              )}
+              {goal.streak > 0 && <p className={s.streak}>{streakText(goal.streak)}</p>}
+            </div>
+          )}
+        </div>
+        {today.print.length > 0 && (
+          <LibraryPrint
+            strokes={today.print}
+            recall={today.recall}
+            {...(onTopic && { onTopic })}
+            {...(describe && { describe })}
+          />
+        )}
+      </div>
+
+      {today.fading.length > 0 && (
+        <section className={s.fading} aria-labelledby="fading-title">
+          <h2 id="fading-title" className={s.sectionTitle}>
+            {t().today.fading}
+          </h2>
+          <p className={s.lead}>{t().today.fadingLead}</p>
+          <ul className={s.rows}>
+            {today.fading.map((e) => (
+              <li key={e.id} className={s.row} style={inkStyle(e.ink)}>
+                <div>
+                  <p className={s.prompt}>{e.prompt}</p>
+                  <p className={s.path}>{e.path.join(t().common.path)}</p>
+                </div>
+                <Trace retention={e.retention} />
+                <p className={s.when}>{overdueText(e.overdueDays)}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {today.mistakes > 0 && (
         <section className={s.mistakes} aria-labelledby="mistakes-title">
           <h2 id="mistakes-title" className={s.sectionTitle}>
@@ -59,28 +96,82 @@ export function TodayScreen({ today, onStart, onMistakes }: TodayScreenProps) {
           </Button>
         </section>
       )}
-
-      {today.fading.length > 0 && (
-        <section className={s.fading} aria-labelledby="fading-title">
-          <h2 id="fading-title" className={s.sectionTitle}>
-            {t().today.fading}
-          </h2>
-          <p className={s.lead}>{t().today.fadingLead}</p>
-          <ul className={s.rows}>
-            {today.fading.map((e) => (
-              <li key={e.id} className={s.row}>
-                <div>
-                  <p className={s.prompt}>{e.prompt}</p>
-                  <p className={s.path}>{e.path.join(t().common.path)}</p>
-                </div>
-                <Trace retention={e.retention} />
-                <p className={s.when}>{overdueText(e.overdueDays)}</p>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
     </div>
+  );
+}
+
+/** Only the first look of a run draws the print line by line. */
+let drawn = false;
+
+function LibraryPrint({
+  strokes,
+  recall,
+  onTopic,
+  describe,
+}: {
+  strokes: LibraryStroke[];
+  recall: number | null;
+  onTopic?: (deckId: number) => void;
+  describe?: (exerciseId: number) => Promise<string>;
+}) {
+  const [grow] = useState(() => !drawn);
+  const [at, setAt] = useState<number | null>(null);
+  const [text, setText] = useState<{ id: number; text: string } | null>(null);
+  useEffect(() => {
+    drawn = true;
+  }, []);
+
+  const stroke = at === null ? undefined : strokes[at];
+  const only = stroke?.ids.length === 1 ? stroke.ids[0] : undefined;
+  useEffect(() => {
+    if (only === undefined || !describe) return;
+    let live = true;
+    describe(only).then(
+      (found) => live && setText({ id: only, text: found }),
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
+  }, [only, describe]);
+
+  const percent = (r: number) => Math.round(r * 100);
+  const total = useMemo(() => strokes.reduce((n, x) => n + x.ids.length, 0), [strokes]);
+  return (
+    <figure className={s.print}>
+      <Print
+        strokes={strokes}
+        label={t().print.label(total, recall === null ? null : percent(recall))}
+        grow={grow}
+        className={s.lines}
+        onPoint={setAt}
+        {...(onTopic && {
+          onPick: (i: number) => {
+            const picked = strokes[i];
+            if (picked) onTopic(picked.deckId);
+          },
+        })}
+      />
+      <figcaption className={s.caption}>
+        {stroke ? (
+          <>
+            <span className={s.captionText}>
+              {only === undefined
+                ? t().count.exercises(stroke.ids.length)
+                : text?.id === only
+                  ? text.text
+                  : "\u00a0"}
+            </span>
+            {stroke.topic},{" "}
+            {stroke.retention === null
+              ? t().print.fresh
+              : t().print.recall(percent(stroke.retention))}
+          </>
+        ) : (
+          t().print.about
+        )}
+      </figcaption>
+    </figure>
   );
 }
 

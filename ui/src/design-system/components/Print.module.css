@@ -1,0 +1,74 @@
+.print {
+  display: block;
+  width: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  overflow: visible;
+}
+
+.stroke {
+  transition: opacity var(--duration-base) var(--ease-out);
+}
+
+.print[data-focused] .stroke {
+  opacity: 0.3;
+}
+
+.print[data-focused] .stroke[data-now] {
+  opacity: 1;
+}
+
+/* Wider than the line, so the pointer finds it easily. */
+.hit {
+  stroke: transparent;
+  stroke-width: 13;
+}
+
+.print[data-pick] .hit {
+  cursor: pointer;
+}
+
+.stroke:hover path:not(.hit) {
+  stroke: var(--color-text);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .print[data-grow] .stroke {
+    animation: appear 500ms var(--ease-out) backwards;
+  }
+
+  .heal {
+    animation: heal 420ms var(--ease-out);
+  }
+
+  .print[data-focused] .stroke[data-healed]:not([data-now]) {
+    animation: settle 1100ms var(--ease-out);
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes heal {
+  from {
+    stroke-dashoffset: var(--length);
+  }
+}
+
+@keyframes settle {
+  0%,
+  45% {
+    opacity: 1;
+  }
+}
+
+/* High contrast: the lines carry data, so keep their own colours legible. */
+@media (forced-colors: active) {
+  .print {
+    forced-color-adjust: none;
+  }
+}

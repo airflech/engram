@@ -1,5 +1,5 @@
 import "./site.css";
-import { mix } from "../../ui/src/design-system/color";
+import { blend } from "../../ui/src/design-system/color";
 import { palettes, type ThemeName } from "../../ui/src/design-system/palette";
 import { detectOs, downloads, megabytes, type Os, type Release } from "./release";
 import { learn, recallNow, review, type Memory } from "./trace";
@@ -33,7 +33,7 @@ const seconds = (s: number) => {
 function paint() {
   const r = recallNow(memory, Date.now());
   const p = palettes[theme()];
-  if (headline) headline.style.color = mix(p.inkFaded, p.ink, r);
+  if (headline) headline.style.color = blend(p.ink, p.inkFaded, r);
   if (readout) {
     readout.textContent = (readout.dataset.label ?? "{p}").replace(
       "{p}",

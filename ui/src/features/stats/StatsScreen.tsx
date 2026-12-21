@@ -1,5 +1,6 @@
-import { Button, NumberForm } from "../../design-system/components";
+import { Button, NumberForm, Print } from "../../design-system/components";
 import type { Stats } from "../../lib/bindings";
+import type { GrowthStep } from "./growth";
 import { cellLabel, forecastDay, forecastText, headline, recallText, weeks } from "./model";
 import s from "./Stats.module.css";
 import { t } from "../../i18n";
@@ -7,6 +8,8 @@ import { t } from "../../i18n";
 export interface StatsScreenProps {
   stats: Stats;
   today: Date;
+  /** The print at the end of past months, oldest first; empty while there is nothing to compare. */
+  growth?: GrowthStep[];
   onMistakes?: () => void;
   /** Saves a new daily goal; rejects with a message to show. */
   onGoal?: (goal: number) => Promise<void>;
@@ -14,7 +17,7 @@ export interface StatsScreenProps {
 
 const month = (d: Date) => new Intl.DateTimeFormat(t().tag, { month: "short" }).format(d);
 
-export function StatsScreen({ stats, today, onMistakes, onGoal }: StatsScreenProps) {
+export function StatsScreen({ stats, today, growth = [], onMistakes, onGoal }: StatsScreenProps) {
   const grid = weeks(stats.activity, today);
   const peak = Math.max(1, ...stats.forecast);
   const { goal, maturity } = stats;
@@ -27,6 +30,28 @@ export function StatsScreen({ stats, today, onMistakes, onGoal }: StatsScreenPro
         {stats.longestStreak > goal.streak && t().stats.longest(stats.longestStreak)}
         {recallText(stats.recall)}
       </p>
+
+      {growth.length > 1 && (
+        <section className={s.section} aria-labelledby="growth-title">
+          <h2 id="growth-title" className={s.title}>
+            {t().stats.growth}
+          </h2>
+          <p className={s.note}>{t().stats.growthNote}</p>
+          <ol className={s.growth}>
+            {growth.map((step) => (
+              <li key={step.label}>
+                <div className={s.growthPrint}>
+                  <div style={{ width: `${step.size * 100}%` }}>
+                    <Print strokes={step.strokes} />
+                  </div>
+                </div>
+                <b>{t().count.exercises(step.count)}</b>
+                <span>{step.label}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
 
       <section className={s.section} aria-labelledby="activity-title">
         <h2 id="activity-title" className={s.title}>

@@ -1,4 +1,9 @@
 .root {
+  /* On a coloured page the labels still sit on paper of their own. */
+  --color-sheet: #fff;
+  --color-text: #14162b;
+  --color-ink: #2b45d4;
+  --color-ink-trace: #aeb9ee;
   position: relative;
   margin: 0;
   max-width: 100%;

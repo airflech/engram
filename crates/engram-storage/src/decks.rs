@@ -1,7 +1,7 @@
 //! Decks: topics inside a space, nested to any depth.
 
 use crate::{name_key, unique_violation, Result, Storage, StorageError};
-use engram_core::{DeckId, SpaceId};
+use engram_core::{DeckId, Ink, SpaceId};
 use rusqlite::{params, OptionalExtension};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -12,6 +12,7 @@ pub struct Deck {
     pub parent_id: Option<DeckId>,
     pub name: String,
     pub position: i64,
+    pub ink: Ink,
 }
 
 fn clean(name: &str) -> Result<&str> {
@@ -63,12 +64,14 @@ impl Storage {
                 }
                 e => unique_violation(e, name),
             })?;
+        let id = self.conn.last_insert_rowid();
         Ok(Deck {
-            id: DeckId(self.conn.last_insert_rowid()),
+            id: DeckId(id),
             space_id: space,
             parent_id: parent,
             name: name.to_owned(),
             position,
+            ink: Ink::for_id(id),
         })
     }
 
@@ -80,16 +83,21 @@ impl Storage {
                  UNION ALL
                  SELECT d.id, tree.path || '/' || printf('%08d', d.position) FROM decks d JOIN tree ON d.parent_id = tree.id
              )
-             SELECT d.id, d.space_id, d.parent_id, d.name, d.position
+             SELECT d.id, d.space_id, d.parent_id, d.name, d.position, d.ink
              FROM tree JOIN decks d ON d.id = tree.id ORDER BY tree.path",
         )?;
         let rows = stmt.query_map(params![space.0], |r| {
+            let id: i64 = r.get(0)?;
+            let ink: Option<String> = r.get(5)?;
             Ok(Deck {
-                id: DeckId(r.get(0)?),
+                id: DeckId(id),
                 space_id: SpaceId(r.get(1)?),
                 parent_id: r.get::<_, Option<i64>>(2)?.map(DeckId),
                 name: r.get(3)?,
                 position: r.get(4)?,
+                ink: ink
+                    .and_then(|x| Ink::from_name(&x))
+                    .unwrap_or_else(|| Ink::for_id(id)),
             })
         })?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
@@ -104,6 +112,18 @@ impl Storage {
                 params![name, name_key(name), id.0],
             )
             .map_err(|e| unique_violation(e, name))?;
+        if n == 0 {
+            return Err(StorageError::NotFound("deck"));
+        }
+        Ok(())
+    }
+
+    /// Choose the colour of a deck.
+    pub fn set_deck_ink(&self, id: DeckId, ink: Ink) -> Result<()> {
+        let n = self.conn.execute(
+            "UPDATE decks SET ink = ?1 WHERE id = ?2",
+            params![ink.name(), id.0],
+        )?;
         if n == 0 {
             return Err(StorageError::NotFound("deck"));
         }
@@ -175,6 +195,23 @@ mod tests {
         );
         assert_eq!(anat.position, 0);
         assert_eq!(bio.position, 1);
+    }
+
+    #[test]
+    fn a_deck_keeps_the_chosen_colour() {
+        let s = Storage::open_in_memory().unwrap();
+        let sp = s.create_space("S").unwrap().id;
+        let a = s.create_deck(sp, None, "A").unwrap();
+        let b = s.create_deck(sp, None, "B").unwrap();
+        assert_ne!(a.ink, b.ink);
+        s.set_deck_ink(a.id, Ink::Amber).unwrap();
+        s.rename_deck(a.id, "Z").unwrap();
+        let inks: Vec<_> = s.list_decks(sp).unwrap().iter().map(|d| d.ink).collect();
+        assert_eq!(inks, [Ink::Amber, b.ink]);
+        assert!(matches!(
+            s.set_deck_ink(DeckId(999), Ink::Red),
+            Err(StorageError::NotFound("deck"))
+        ));
     }
 
     #[test]

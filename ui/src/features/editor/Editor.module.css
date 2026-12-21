@@ -37,9 +37,9 @@
 .title {
   margin-top: calc(var(--space-4) * -1);
   font-size: var(--text-2xl);
-  line-height: 1.15;
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  line-height: 1.08;
+  font-weight: 700;
+  letter-spacing: -0.03em;
 }
 
 .kinds {

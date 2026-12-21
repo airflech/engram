@@ -5,9 +5,9 @@
 .headline {
   max-width: 22ch;
   font-size: var(--text-2xl);
-  line-height: 1.15;
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  line-height: 1.08;
+  font-weight: 700;
+  letter-spacing: -0.03em;
   text-wrap: balance;
 }
 
@@ -44,6 +44,36 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+.growth {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  align-items: end;
+  gap: var(--space-5);
+  margin: var(--space-5) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.growth li {
+  display: grid;
+  justify-items: center;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+.growth b {
+  font-size: var(--text-md);
+  color: var(--color-text);
+}
+
+.growthPrint {
+  display: grid;
+  justify-items: center;
+  align-items: end;
+  width: 100%;
+  margin-bottom: var(--space-4);
 }
 
 /* Activity: ink left on paper, one mark a day, weeks as columns. */

@@ -1,5 +1,5 @@
 /*
- * Design tokens of engram, direction "Traces".
+ * Design tokens of Engram, direction "Print".
  * Colors mirror palette.ts (kept in sync by palette.test.ts).
  */
 @import "@fontsource-variable/onest/index.css";
@@ -16,7 +16,7 @@
   --text-md: 1rem; /* 16 */
   --text-lg: 1.25rem; /* 20 */
   --text-xl: 1.875rem; /* 30, exercise prompts */
-  --text-2xl: 2.5rem; /* 40, page headline */
+  --text-2xl: 2.75rem; /* 44, page headline */
   --leading-ui: 1.45;
   --leading-matter: 1.55;
 
@@ -32,7 +32,7 @@
 
   /* Radii follow hierarchy: small marks < controls < windows. */
   --radius-sm: 6px;
-  --radius-md: 10px;
+  --radius-md: 12px;
   --radius-pill: 999px;
 
   --measure: 60ch;
@@ -47,33 +47,53 @@
 :root,
 [data-theme="light"] {
   color-scheme: light;
-  --color-paper: #f3f5f4;
-  --color-sheet: #fafbfa;
-  --color-text: #23272b;
-  --color-muted: #5f676f;
+  --color-paper: #ffffff;
+  --color-sheet: #f6f7fc;
+  --color-text: #14162b;
+  --color-muted: #5a6078;
   --color-ink: #2b45d4;
   --color-ink-faded: #5e6577;
   --color-ink-trace: #aeb9ee;
-  --color-ink-wash: #e6eaf9;
+  --color-ink-wash: #e9edfb;
   --color-on-ink: #ffffff;
-  --color-rule: #dde2e0;
-  --color-error: #b83a4b;
+  --color-rule: #dfe3f0;
+  --color-error: #c2203f;
+  --color-topic-blue: #2b45d4;
+  --color-topic-red: #ee4526;
+  --color-topic-green: #00875f;
+  --color-topic-violet: #a42bc6;
+  --color-topic-amber: #d67c00;
+  --color-stage-blue: #2b45d4;
+  --color-stage-red: #c2331a;
+  --color-stage-green: #007a56;
+  --color-stage-violet: #8d22ab;
+  --color-stage-amber: #ffc233;
 }
 
 /* theme:dark */
 [data-theme="dark"] {
   color-scheme: dark;
-  --color-paper: #171b21;
-  --color-sheet: #1f242b;
-  --color-text: #e4e8ec;
-  --color-muted: #9aa3ad;
+  --color-paper: #0f1122;
+  --color-sheet: #1a1d35;
+  --color-text: #f2f3fb;
+  --color-muted: #a4aac4;
   --color-ink: #8c9dff;
-  --color-ink-faded: #959ba6;
+  --color-ink-faded: #959bb0;
   --color-ink-trace: #3b4570;
-  --color-ink-wash: #252d45;
+  --color-ink-wash: #232850;
   --color-on-ink: #10142b;
-  --color-rule: #2c323a;
+  --color-rule: #2b3050;
   --color-error: #f0828f;
+  --color-topic-blue: #7f93ff;
+  --color-topic-red: #ff7a5c;
+  --color-topic-green: #3fd6a3;
+  --color-topic-violet: #e07cf7;
+  --color-topic-amber: #ffbf47;
+  --color-stage-blue: #2338ad;
+  --color-stage-red: #93260f;
+  --color-stage-green: #075a43;
+  --color-stage-violet: #641a7a;
+  --color-stage-amber: #e2a21d;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -111,4 +131,9 @@ p {
   outline: 2px solid var(--color-ink);
   outline-offset: 2px;
   border-radius: var(--radius-sm);
+}
+
+/* Headlines get focus from the app after navigation, for screen readers only. */
+h1:focus-visible {
+  outline: none;
 }

@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { contrast } from "./color";
+import { blend, contrast } from "./color";
 import { palettes, type Palette } from "./palette";
-import { retentionInk, retentionLabel, retentionPercent } from "./retention";
+import { retentionLabel, retentionPercent } from "./retention";
 
 const AA_TEXT = 4.5;
 const AA_GRAPHIC = 3;
@@ -15,6 +15,7 @@ describe.each(Object.entries(palettes))("%s palette", (_name, p: Palette) => {
     ["text on sheet", p.text, p.sheet],
     ["muted on sheet", p.muted, p.sheet],
     ["ink on paper", p.ink, p.paper],
+    ["paper on text (main button)", p.paper, p.text],
     ["on-ink on ink", p.onInk, p.ink],
     ["on-ink on error (delete button)", p.onInk, p.error],
     ["error on sheet (dialogs, menus)", p.error, p.sheet],
@@ -26,11 +27,27 @@ describe.each(Object.entries(palettes))("%s palette", (_name, p: Palette) => {
     expect(contrast(fg, bg)).toBeGreaterThanOrEqual(AA_TEXT);
   });
 
-  it("keeps every retention step readable", () => {
-    for (let r = 0; r <= 1.0001; r += 0.05) {
-      expect(contrast(retentionInk(r, p), p.paper)).toBeGreaterThanOrEqual(AA_TEXT);
-      expect(contrast(retentionInk(r, p), p.inkWash)).toBeGreaterThanOrEqual(AA_TEXT);
-    }
+  it.each(Object.entries(p).filter(([k]) => k.startsWith("topic")))(
+    "%s lines stand out from the paper",
+    (_key, hex) => {
+      expect(contrast(hex, p.paper)).toBeGreaterThanOrEqual(AA_GRAPHIC);
+    },
+  );
+
+  // Mirrors `.screen[data-ink]` in Session.module.css: the tokens a coloured page turns.
+  describe.each(Object.entries(p).filter(([k]) => k.startsWith("stage")))("on %s", (key, stage) => {
+    const sun = key === "stageAmber";
+    const [on, dark, light] = [sun ? "#14162B" : "#FFFFFF", "#14162B", "#FFFFFF"];
+    const over = (top: string, alpha: number, below = stage) => blend(top, below, alpha);
+    const surfaces = {
+      page: stage,
+      sheet: sun ? over(light, 0.28) : over(dark, 0.22),
+      wash: sun ? over(light, 0.55) : over(dark, 0.42),
+    };
+    it.each(Object.entries(surfaces))("text and quiet text read on the %s", (_name, bg) => {
+      expect(contrast(on, bg)).toBeGreaterThanOrEqual(AA_TEXT);
+      expect(contrast(over(on, 0.9, bg), bg)).toBeGreaterThanOrEqual(AA_TEXT);
+    });
   });
 
   it("ink stands out from the trace stroke", () => {
@@ -53,15 +70,10 @@ describe("tokens.css", () => {
 });
 
 describe("retention", () => {
-  it("is fresh ink at full retention and faded ink at none", () => {
-    expect(retentionInk(1, palettes.light)).toBe(palettes.light.ink);
-    expect(retentionInk(0, palettes.light)).toBe(palettes.light.inkFaded);
-  });
-
   it.each([
     [0.95, "держится крепко"],
-    [0.7, "начинает бледнеть"],
-    [0.4, "бледнеет"],
+    [0.7, "начинает забываться"],
+    [0.4, "забывается"],
     [0.1, "почти забыто"],
   ])("labels %s as %s", (r, label) => {
     expect(retentionLabel(r)).toBe(label);

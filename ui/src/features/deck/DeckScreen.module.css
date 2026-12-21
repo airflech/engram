@@ -1,5 +1,36 @@
 .deck {
-  max-width: 880px;
+  max-width: 1040px;
+}
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 300px);
+  align-items: center;
+  gap: clamp(24px, 4vw, 64px);
+}
+
+.print {
+  max-height: 340px;
+}
+
+.ink {
+  margin-top: var(--space-5);
+}
+
+.problem {
+  margin-top: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--color-error);
+}
+
+@media (max-width: 960px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .print {
+    max-height: 220px;
+  }
 }
 
 .crumbs {
@@ -26,9 +57,9 @@
 .title {
   margin-top: 10px;
   font-size: var(--text-2xl);
-  line-height: 1.15;
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  line-height: 1.08;
+  font-weight: 700;
+  letter-spacing: -0.03em;
   text-wrap: balance;
 }
 
@@ -153,7 +184,9 @@
 .row {
   width: 100%;
   display: grid;
-  gap: 2px;
+  grid-template-columns: minmax(0, 1fr) 110px;
+  align-items: center;
+  gap: 2px var(--space-5);
   border: 0;
   border-top: 1px solid var(--color-rule);
   background: none;
@@ -168,7 +201,13 @@
   background: color-mix(in srgb, var(--color-ink-wash) 50%, transparent);
 }
 
+.recall {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
 .prompt {
+  grid-column: 1;
   overflow: hidden;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -179,6 +218,7 @@
 }
 
 .rowMeta {
+  grid-column: 1;
   font-size: var(--text-xs);
   color: var(--color-muted);
 }
