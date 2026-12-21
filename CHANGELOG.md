@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.2](https://github.com/airflech/engram/compare/v1.0.1...v1.0.2) (2026-12-21)
+
+
+### Bug Fixes
+
+* **ui:** keep unsaved exercises, shortcuts in Russian layout, narrow windows ([#18](https://github.com/airflech/engram/issues/18)) ([44e14d4](https://github.com/airflech/engram/commit/44e14d4e9c71357448fd43384d49a28f1a95abf7))
+
 ## [1.0.1](https://github.com/airflech/engram/compare/v1.0.0...v1.0.1) (2026-12-21)
 
 
