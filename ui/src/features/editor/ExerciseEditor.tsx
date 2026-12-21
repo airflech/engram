@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { useNavigation } from "../../app/navigation";
+import { useNavigation, useUnsavedGuard } from "../../app/navigation";
 import { Button, Dialog, TextArea, TextField } from "../../design-system/components";
 import { ApiError } from "../../lib/api";
 import { useBackend } from "../../lib/backend";
 import type { Content, DeckId, ExerciseId, ExerciseKind } from "../../lib/bindings";
 import { KINDS, kindLabel } from "../../lib/exercise";
+import { withMod } from "../../lib/keys";
 import { useShortcut } from "../../lib/useShortcut";
 import { useLibrary } from "../library/library";
 import { findDeck } from "../library/tree";
@@ -25,6 +26,28 @@ import { t } from "../../i18n";
 
 const PLACED =
   /^(front|back|text|prompt|statement|reference|hint|explanation|options|answers|items|pairs|categories|image|regions)(\[|$)/;
+
+/** What is already saved; `content: null` is a blank exercise of any kind. */
+interface Saved {
+  content: Content | null;
+  hint: string;
+  explanation: string;
+  tags: string[];
+}
+
+const BLANK: Saved = { content: null, hint: "", explanation: "", tags: [] };
+
+/** Rows added but left empty are not work to lose. */
+const same = (a: Saved, b: Saved, kind: ExerciseKind) => {
+  const key = (x: Saved) =>
+    JSON.stringify([
+      withoutEmptyRows(x.content ?? blankContent(kind)),
+      x.hint,
+      x.explanation,
+      x.tags,
+    ]);
+  return key(a) === key(b);
+};
 
 type Load = { status: "loading" } | { status: "ready" } | { status: "missing" };
 
@@ -52,6 +75,10 @@ export function ExerciseEditor({ deckId, exerciseId }: ExerciseEditorProps) {
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [stored, setStored] = useState<Saved>(BLANK);
+  const unsaved =
+    load.status === "ready" && !same({ content, hint, explanation, tags }, stored, content.kind);
+  const leaving = useUnsavedGuard(unsaved);
   const pictures = usePictures(setProblem);
 
   useEffect(() => {
@@ -59,10 +86,17 @@ export function ExerciseEditor({ deckId, exerciseId }: ExerciseEditorProps) {
     if (isNew) return;
     backend.getExercise(exerciseId).then(
       (view) => {
-        setContent(contentOf(view.exercise));
-        setHint(view.exercise.hint ?? "");
-        setExplanation(view.exercise.explanation ?? "");
-        setTags(view.tags);
+        const opened = {
+          content: contentOf(view.exercise),
+          hint: view.exercise.hint ?? "",
+          explanation: view.exercise.explanation ?? "",
+          tags: view.tags,
+        };
+        setContent(opened.content);
+        setHint(opened.hint);
+        setExplanation(opened.explanation);
+        setTags(opened.tags);
+        setStored(opened);
         setLoad({ status: "ready" });
       },
       () => setLoad({ status: "missing" }),
@@ -71,6 +105,8 @@ export function ExerciseEditor({ deckId, exerciseId }: ExerciseEditorProps) {
 
   const located = state.status === "ready" ? findDeck(state.summary, deckId) : null;
   const backToDeck = () => go({ name: "deck", deckId });
+  /** Nothing is left to lose: it was saved or deleted. */
+  const finish = () => go({ name: "deck", deckId }, { discard: true });
 
   const save = async (next: "deck" | "another") => {
     if (busy) return;
@@ -87,7 +123,8 @@ export function ExerciseEditor({ deckId, exerciseId }: ExerciseEditorProps) {
         await backend.setTags(exerciseId, tags);
       }
       await refresh();
-      if (next === "deck") return backToDeck();
+      if (next === "deck") return finish();
+      setStored({ ...BLANK, tags });
       setContent(blankContent(cleaned.kind));
       setHint("");
       setExplanation("");
@@ -211,7 +248,7 @@ export function ExerciseEditor({ deckId, exerciseId }: ExerciseEditorProps) {
         )}
 
         <div className={s.actions}>
-          <Button type="submit" shortcut="⌘↵" disabled={busy}>
+          <Button type="submit" shortcut={withMod("Enter")} disabled={busy}>
             {t().common.save}
           </Button>
           {isNew && (
@@ -232,6 +269,25 @@ export function ExerciseEditor({ deckId, exerciseId }: ExerciseEditorProps) {
 
       <Preview content={content} hint={hint} explanation={explanation} />
 
+      <Dialog
+        open={leaving.asking}
+        title={t().editor.leaveTitle}
+        onClose={leaving.stay}
+        actions={
+          <>
+            {/* First, so the dialog opens with the focus here and Enter loses nothing. */}
+            <Button variant="quiet" onClick={leaving.stay}>
+              {t().editor.stay}
+            </Button>
+            <Button variant="danger" onClick={leaving.leave}>
+              {t().editor.leave}
+            </Button>
+          </>
+        }
+      >
+        <p>{t().editor.leaveText}</p>
+      </Dialog>
+
       {!isNew && (
         <Dialog
           open={confirmDelete}
@@ -249,7 +305,7 @@ export function ExerciseEditor({ deckId, exerciseId }: ExerciseEditorProps) {
                   backend
                     .deleteExercise(exerciseId)
                     .then(refresh)
-                    .then(backToDeck, () => setProblem(t().editor.deleteFailed));
+                    .then(finish, () => setProblem(t().editor.deleteFailed));
                 }}
               >
                 {t().common.delete}

@@ -9,6 +9,7 @@ import {
   RadioList,
   TopicItem,
 } from "../../design-system/components";
+import { withMod } from "../../lib/keys";
 import { useBackend } from "../../lib/backend";
 import type { DeckId, DeckSummary, ExportTarget, SpaceId, SpaceSummary } from "../../lib/bindings";
 import { useLibrary } from "./library";
@@ -17,8 +18,6 @@ import { childrenOf, deletionImpact, moveTargets, subtree } from "./tree";
 import { exercisesCount, subtopicsCount } from "./words";
 import s from "./Sidebar.module.css";
 import { t } from "../../i18n";
-
-const MOD = /Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘" : "Ctrl ";
 
 type Editing =
   | { type: "new-space" }
@@ -303,7 +302,7 @@ export function Sidebar() {
           <p className={s.legend}>{t().sidebar.legend}</p>
         )}
         <p className={s.legend}>
-          <Kbd>{MOD}K</Kbd> {t().sidebar.palette}
+          <Kbd>{withMod("K")}</Kbd> {t().sidebar.palette}
         </p>
       </div>
 

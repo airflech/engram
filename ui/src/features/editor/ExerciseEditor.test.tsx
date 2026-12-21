@@ -433,4 +433,57 @@ describe("ExerciseEditor", () => {
     const tags = screen.getByLabelText("Теги");
     expect(fireEvent.paste(tags, { clipboardData: { files: [pngFile()] } })).toBe(true);
   });
+
+  it("asks before leaving with unsaved input", async () => {
+    const { user } = renderApp({ route: NEW });
+    const question = await screen.findByLabelText("Вопрос");
+    await user.type(question, "Что такое АТФ?");
+    await user.click(screen.getByRole("button", { name: "Статистика" }));
+    const dialog = screen.getByRole("dialog", { name: "Уйти без сохранения?" });
+    // The dialog focuses its first button, so Enter must not throw the text away.
+    expect(within(dialog).getAllByRole("button")[0]).toHaveTextContent("Остаться");
+    await user.click(within(dialog).getByRole("button", { name: "Остаться" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(question).toHaveValue("Что такое АТФ?");
+
+    await user.click(screen.getByRole("button", { name: "Отмена" }));
+    await user.click(screen.getByRole("button", { name: "Не сохранять" }));
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Цикл Кребса" }),
+    ).toBeInTheDocument();
+    // The question was about that exercise only.
+    await user.click(screen.getByRole("button", { name: "Статистика" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("does not ask when there is nothing to lose", async () => {
+    const { user } = renderApp({ route: NEW });
+    await user.click(await screen.findByRole("radio", { name: /Выбор/ }));
+    await user.click(screen.getByRole("button", { name: "Отмена" }));
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Цикл Кребса" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("asks only about changes made since opening or saving", async () => {
+    const { user, backend } = renderApp({ route: NEW });
+    await user.type(await screen.findByLabelText("Вопрос"), "Первый");
+    await user.type(screen.getByLabelText("Ответ"), "Да");
+    await user.type(screen.getByLabelText("Теги"), "атф{Enter}");
+    await user.click(screen.getByRole("button", { name: "Сохранить и добавить ещё" }));
+    await screen.findByText(/Сохранено/);
+    await user.click(screen.getByRole("button", { name: "Отмена" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    await user.click(await screen.findByRole("button", { name: /^Первый/ }));
+    const question = await screen.findByLabelText("Вопрос");
+    await user.type(question, "!");
+    await user.click(screen.getByRole("button", { name: "Отмена" }));
+    await user.click(screen.getByRole("button", { name: "Остаться" }));
+    await user.type(question, "{Backspace}");
+    await user.click(screen.getByRole("button", { name: "Отмена" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect((await backend.listExercises(21)).at(-1)?.exercise).toMatchObject({ front: "Первый" });
+  });
 });

@@ -113,6 +113,8 @@ Once a day on start, engram saves a copy of the whole library into the `backups`
 
 The interface is in English and Russian. Choose in Settings → Language; by default engram follows the system language. Your topics and exercises are not translated.
 
+Letter keys also work in non-Latin layouts. If you leave the editor without saving, engram asks before dropping what you entered.
+
 ## Scale
 
 The interface grows with the window. Set a fixed scale from 90% to 200% in Settings → Scale, or with Ctrl (⌘ on macOS) and +, − or 0; 0 returns to Auto.

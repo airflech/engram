@@ -105,6 +105,7 @@
 
 .steps > li {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: start;
   gap: var(--space-3);
 }
@@ -119,7 +120,7 @@
 
 .promptFields {
   display: grid;
-  grid-template-columns: 1fr 120px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 120px);
   gap: var(--space-3);
 }
 

@@ -34,7 +34,13 @@ export function StatsScreen({ stats, today, onMistakes, onGoal }: StatsScreenPro
           {t().stats.activity}
         </h2>
         <p className={s.note}>{t().stats.activityNote}</p>
-        <div className={s.heatScroll}>
+        <div
+          className={s.heatScroll}
+          role="group"
+          aria-label={t().stats.activity}
+          // Scrolls sideways in a narrow window; focusable so the arrow keys can do it.
+          tabIndex={0}
+        >
           <div className={s.months} aria-hidden="true">
             {grid.map((week, i) => {
               const first = week.find((c) => c !== null);
