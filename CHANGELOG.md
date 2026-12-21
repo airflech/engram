@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.0](https://github.com/airflech/engram/compare/v1.1.0...v1.2.0) (2026-12-21)
+
+
+### Features
+
+* логотип Engram, новая иконка и имя с большой буквы ([#22](https://github.com/airflech/engram/issues/22)) ([ed877b3](https://github.com/airflech/engram/commit/ed877b3be10c759c8c1a6854ecbf5c0d3de99a9e))
+
 ## [1.1.0](https://github.com/airflech/engram/compare/v1.0.2...v1.1.0) (2026-12-21)
 
 
