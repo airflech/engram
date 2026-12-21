@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0](https://github.com/airflech/engram/compare/v1.0.2...v1.1.0) (2026-12-21)
+
+
+### Features
+
+* theme choice, daily limit of new exercises, undo of answers ([#20](https://github.com/airflech/engram/issues/20)) ([5a9999d](https://github.com/airflech/engram/commit/5a9999d4411f1e7ecd5a7e64f24f0a8e4264de09))
+
 ## [1.0.2](https://github.com/airflech/engram/compare/v1.0.1...v1.0.2) (2026-12-21)
 
 
