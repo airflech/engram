@@ -13,7 +13,7 @@ const NOT_TEXT = new Set([
 ]);
 
 /** Keys go to the field: text inputs, text areas, selects and editable text. */
-const typing = (target: EventTarget | null) =>
+export const typing = (target: EventTarget | null) =>
   target instanceof HTMLElement &&
   (target.isContentEditable ||
     ["TEXTAREA", "SELECT"].includes(target.tagName) ||
@@ -49,7 +49,8 @@ export function useShortcut(
   useEffect(() => {
     if (!enabled) return;
     const onKey = (e: KeyboardEvent) => {
-      if (!isKey(e, key) || e.altKey || e.defaultPrevented) return;
+      // A key held down is one press, or it would run through screen after screen.
+      if (e.repeat || !isKey(e, key) || e.altKey || e.defaultPrevented) return;
       const modDown = e.metaKey || e.ctrlKey;
       if (mod !== modDown) return;
       if (!mod && (typing(e.target) || activates(e) || document.querySelector("dialog[open]")))

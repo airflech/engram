@@ -49,6 +49,31 @@ describe("Session", () => {
     expect(await screen.findByRole("button", { name: /Начать повторение/ })).toBeInTheDocument();
   });
 
+  it("does not run through the cards while Enter is held down", async () => {
+    const { user } = await begin(
+      seedOf(
+        { kind: "type_in", prompt: "Столица Франции?", answers: ["Париж"] },
+        { kind: "type_in", prompt: "Столица Италии?", answers: ["Рим"] },
+      ),
+    );
+    await user.type(screen.getByRole("textbox"), "Лион");
+    await user.keyboard("{Enter>}");
+    expect(await screen.findByRole("button", { name: /Дальше/ })).toHaveFocus();
+    await user.keyboard("{Enter>3/}");
+    expect(screen.getByRole("button", { name: /Дальше/ })).toBeInTheDocument();
+    await user.keyboard("{Enter}");
+    expect(screen.queryByRole("button", { name: /Дальше/ })).not.toBeInTheDocument();
+  });
+
+  it("shows the answer to a card once, however long the key is held", async () => {
+    const { user } = await begin(
+      seedOf({ kind: "flashcard", front: "Вода", back: "H2O", reversible: false }),
+    );
+    await user.keyboard("{Enter>4/}");
+    expect(await screen.findByText("H2O")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Вспомнил/ })).toBeInTheDocument();
+  });
+
   it("checks true or false with confidence, and explains", async () => {
     const { user, container } = await begin(
       seedOf({
