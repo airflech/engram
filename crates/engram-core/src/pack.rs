@@ -144,16 +144,24 @@ impl Checked {
     }
 }
 
-/// The JSON object in `text`: whole, inside a code fence, or between the
-/// first `{` and the last `}` when an AI wrote words around it.
+/// The JSON object in `text`: inside a code fence, or between the first `{`
+/// and the last `}`, so words around it do not matter.
+///
+/// Only a fence that starts a line counts. JSON strings cannot hold a raw line
+/// break, so such a fence is never part of an exercise's own text.
 fn json_part(text: &str) -> &str {
     let text = text.trim_start_matches('\u{feff}').trim();
-    if let Some(start) = text.find("```") {
-        let after = &text[start + 3..];
-        let body = after.split_once('\n').map_or(after, |(_, b)| b);
-        if let Some(end) = body.find("```") {
-            return body[..end].trim();
+    let mut at = 0;
+    let mut body = None;
+    for line in text.split_inclusive('\n') {
+        let next = at + line.len();
+        if line.trim_start().starts_with("```") {
+            match body {
+                Some(start) => return text[start..at].trim(),
+                None => body = Some(next),
+            }
         }
+        at = next;
     }
     match (text.find('{'), text.rfind('}')) {
         (Some(a), Some(b)) if a < b => &text[a..=b],
@@ -402,6 +410,35 @@ mod tests {
             format!("Конечно! {body} Готово."),
         ] {
             assert_eq!(read(&text).unwrap().exercise_count(), 1, "{text}");
+        }
+    }
+
+    #[test]
+    fn keeps_code_fences_inside_exercises() {
+        let code = "Что выведет код?\n```python\nprint({1: 2})\n```\nПодумайте.";
+        let pack = json!({ "title": "T", "decks": [{ "name": "A", "exercises": [tf(code)] }] });
+        let line = pack.to_string();
+        let pretty = serde_json::to_string_pretty(&pack).unwrap();
+        for body in [line, pretty] {
+            for text in [
+                body.clone(),
+                format!("```json\n{body}\n```"),
+                format!("```json\r\n{body}\r\n```\r\n"),
+                format!("```json\n{body}```"),
+                format!("{body}\n```"),
+                format!("Конечно! {body} Готово."),
+                format!("Вот пакет:\n```json\n{body}\n```\nУдачи!"),
+                format!(
+                    "Вот {{пакет}}:\n  ```json\n{body}\n  ```\nЗапуск:\n```sh\nf() {{ ls; }}\n```"
+                ),
+            ] {
+                let read = read(&text).unwrap_or_else(|e| panic!("{e}: {text}"));
+                let Content::TrueFalse { statement, .. } = &read.exercises()[0].exercise.content
+                else {
+                    panic!("{text}");
+                };
+                assert_eq!(statement, code, "{text}");
+            }
         }
     }
 

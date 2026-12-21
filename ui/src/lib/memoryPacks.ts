@@ -50,10 +50,14 @@ const bad = (message: string): never => {
   throw new ApiError({ kind: "bad_pack", message, issues: [] });
 };
 
-/** The JSON object in what an AI wrote: whole, in a code fence, or between braces. */
+/**
+ * The JSON object in what an AI wrote: in a code fence, or between braces.
+ * Only a fence that starts a line counts: JSON strings cannot hold a raw line
+ * break, so such a fence is never part of an exercise's own text.
+ */
 function jsonPart(text: string): string {
   const t = text.replace(/^\uFEFF/, "").trim();
-  const fence = /```[^\n]*\n([\s\S]*?)```/.exec(t);
+  const fence = /(?:^|\n)[^\S\n]*```[^\n]*\n([\s\S]*?)\n[^\S\n]*```/.exec(t);
   if (fence?.[1] !== undefined) return fence[1].trim();
   const a = t.indexOf("{");
   const b = t.lastIndexOf("}");
