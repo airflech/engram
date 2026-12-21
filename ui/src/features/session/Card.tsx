@@ -80,6 +80,9 @@ export interface CardProps {
   onNext: () => void;
 }
 
+/** Longer than this nobody thinks over one card: the learner has walked away. */
+const LONGEST_MS = 10 * 60_000;
+
 /** One exercise of a session: ask, check or reveal, then the result. */
 export function Card({ card, crumb, now, onAnswer, onNext }: CardProps) {
   const backend = useBackend();
@@ -143,7 +146,7 @@ export function Card({ card, crumb, now, onAnswer, onNext }: CardProps) {
     [],
   );
 
-  const elapsed = () => Math.round(performance.now() - shownAt);
+  const elapsed = () => Math.min(LONGEST_MS, Math.round(performance.now() - shownAt));
 
   const response = (): Response | null => {
     switch (content.kind) {

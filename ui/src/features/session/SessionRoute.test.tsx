@@ -22,6 +22,20 @@ const begin = async (seed: MemorySeed, backend?: Backend) => {
 };
 
 describe("Session", () => {
+  it("does not count the hours a card was left open", async () => {
+    const seed = seedOf({ kind: "true_false", statement: "Железо — металл", answer: true });
+    const backend = createMemoryBackend(seed, { now: NOW });
+    const answer = vi.spyOn(backend, "answer");
+    const { user } = await begin(seed, backend);
+    const shown = performance.now();
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => shown + 9 * 3_600_000);
+    await user.keyboard("1");
+    await user.click(screen.getByRole("button", { name: /^Проверить/ }));
+    clock.mockRestore();
+    expect(await screen.findByRole("status")).toHaveTextContent("Верно");
+    expect(answer.mock.calls[0]?.[2]).toBeLessThanOrEqual(10 * 60_000);
+  });
+
   it("starts from Today and leaves at once when nothing was answered", async () => {
     const { user } = renderApp({
       seed: seedOf({ kind: "true_false", statement: "Железо — металл", answer: true }),
