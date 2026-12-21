@@ -37,6 +37,14 @@ jobs:
           # A personal or app token lets CI run on the release PR; GITHUB_TOKEN
           # works but GitHub does not start workflows for PRs it opens.
           token: ${{ secrets.RELEASE_PLEASE_TOKEN || secrets.GITHUB_TOKEN }}
+      # The app and the site look at the latest release. A pre-release is never
+      # the latest, so people stay on the previous one until the build is done.
+      - name: Hold the release until its installers are built
+        if: steps.rp.outputs.release_created
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.rp.outputs.tag_name }}
+        run: gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --prerelease
 
   # release-please bumps the version in Cargo.toml but not in Cargo.lock.
   sync-lockfile:
@@ -139,6 +147,31 @@ jobs:
       - uses: actions/attest-build-provenance@v4
         with:
           subject-path: ${{ join(fromJSON(steps.tauri.outputs.artifactPaths), ',') }}
+
+  # Held releases become the latest once every system can update to them.
+  publish:
+    name: Publish
+    needs: [plan, build]
+    if: always() && needs.build.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TAG: ${{ needs.plan.outputs.tag }}
+    steps:
+      - run: |
+          if [ "$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isPrerelease -q .isPrerelease)" != true ]; then
+            echo "$TAG is already published."
+            exit 0
+          fi
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" -p latest.json
+          missing=$(jq -r '["darwin-aarch64","darwin-x86_64","windows-x86_64","linux-x86_64"] - (.platforms | keys) | join(", ")' latest.json)
+          if [ -n "$missing" ]; then
+            echo "::error::$TAG has no update for: $missing. Rebuild it, see docs/RELEASING.md."
+            exit 1
+          fi
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --prerelease=false --latest
 
   sbom:
     name: SBOM

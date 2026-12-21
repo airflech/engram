@@ -538,7 +538,7 @@ export const en: Messages = {
     checking: "Checking…",
     check: "Check for updates",
     current: "You have the latest version.",
-    checkFailed: "Couldn’t check for updates. Check your internet connection.",
+    checkFailed: "Couldn’t check for updates. Check your internet connection or try again later.",
     installFailed: "Couldn’t install the update. Try again later.",
     desktopOnly: "Updates are available in the installed app.",
   },
