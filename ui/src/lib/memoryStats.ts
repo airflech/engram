@@ -17,7 +17,8 @@ export interface LogEntry {
 
 /** Whole days from `dayStart` to `t`: 0 for that day, -1 for the one before. */
 export const dayOf = (t: Date, dayStart: Date) =>
-  Math.floor((t.getTime() - dayStart.getTime()) / DAY);
+  // Rounded: with a clock change between them, midnights are not whole days apart.
+  Math.round((new Date(t).setHours(0, 0, 0, 0) - dayStart.getTime()) / DAY);
 
 /** The current streak (reaching today or yesterday) and the longest one. */
 export function streaks(activeDays: Iterable<number>): { current: number; longest: number } {

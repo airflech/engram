@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Stats } from "../../lib/bindings";
 import { duration, forecastDay, forecastText, headline, recallText, weeks } from "./model";
 
@@ -19,6 +19,26 @@ describe("weeks", () => {
       .flat()
       .flatMap((c) => (c ? [c.level] : []));
     expect(levels).toEqual([0, 1, 1, 2, 4]);
+  });
+});
+
+// Berlin: summer time began on 28 March 2027 and ends on 31 October 2027.
+describe("over a clock change", () => {
+  beforeAll(() => void vi.stubEnv("TZ", "Europe/Berlin"));
+  afterAll(() => void vi.unstubAllEnvs());
+
+  it("gives every day its own cell", () => {
+    const cells = weeks([1, 1, 1, 1, 1], new Date(2027, 2, 30, 12)).flat();
+    expect(cells.map((c) => c?.date.getDate() ?? null)).toEqual([
+      ...[null, null, null, null, 26, 27, 28],
+      ...[29, 30, null, null, null, null, null],
+    ]);
+  });
+
+  it("names the forecast days late in the evening", () => {
+    const evening = new Date(2027, 2, 26, 23, 30);
+    expect(forecastDay(2, evening)).toMatch(/28/);
+    expect(forecastDay(3, evening)).toMatch(/29/);
   });
 });
 

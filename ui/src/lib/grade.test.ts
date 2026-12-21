@@ -17,6 +17,44 @@ describe("grade (mirror of the core)", () => {
     expect(gradeText("x", ["", "y"])).toBe("incorrect");
   });
 
+  it.each([
+    ["+", "+", "correct"],
+    ["-", "+", "incorrect"],
+    [">=", "≥", "correct"],
+    [" > ", ">", "correct"],
+    ["<", ">", "incorrect"],
+    ["плюс", "+", "incorrect"],
+    ["-5", "5", "incorrect"],
+    ["5", "-5", "incorrect"],
+    ["−5", "-5", "correct"],
+    ["+5", "5", "correct"],
+    ["x = -5", "x = 5", "incorrect"],
+    ["C#", "C++", "incorrect"],
+    ["C", "C++", "almost_correct"],
+    ["c++", "C++", "correct"],
+    ["C", "C", "correct"],
+    ["x>5", "x<5", "incorrect"],
+    ["x > 5", "x>5", "correct"],
+    ["a-b", "a+b", "incorrect"],
+    ["Cl-", "Cl+", "incorrect"],
+    ["100000", "200000", "incorrect"],
+    ["1 января 1943", "1 января 1945", "incorrect"],
+    ["100 000", "100000", "almost_correct"],
+    ["1 янворя 1945", "1 января 1945", "almost_correct"],
+    ["1941-1945", "1941–1945", "correct"],
+    ["1941 -1945", "1941-1945", "correct"],
+    ["50", "50%", "correct"],
+    ["км ч", "км/ч", "correct"],
+    ["и или", "и/или", "correct"],
+    ["E=mc^2", "E = mc²", "almost_correct"],
+    ["ДНК", "**ДНК**", "correct"],
+    ["x^2", "$x^2$", "correct"],
+    ["из за", "из-за", "correct"],
+    ["Привет", "Привет!", "correct"],
+  ])("signs and numbers are not typos: %s for %s", (given, expected, verdict) => {
+    expect(gradeText(given, [expected])).toBe(verdict);
+  });
+
   it("grades every auto-checked kind", () => {
     const cloze: Content = { kind: "cloze", text: "{{c1::матрикс}} и {{c2::3}}" };
     expect(grade(cloze, { kind: "cloze", answers: ["матрикс", "2"] })).toEqual({

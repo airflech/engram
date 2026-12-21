@@ -5,7 +5,7 @@ import { inkStyle, type Ink } from "../../design-system/ink";
 import { retentionLabel } from "../../design-system/retention";
 import { useBackend } from "../../lib/backend";
 import type { DeckId, ExerciseView } from "../../lib/bindings";
-import { kindLabel, previewText } from "../../lib/exercise";
+import { kindLabel, previewText, searchText } from "../../lib/exercise";
 import { useShortcut } from "../../lib/useShortcut";
 import { useLibrary } from "../library/library";
 import { strokesOf } from "../library/print";
@@ -53,7 +53,7 @@ export function DeckScreen({ deckId }: { deckId: DeckId }) {
       (e) =>
         (tag === null || e.tags.includes(tag)) &&
         (!q ||
-          JSON.stringify(e.exercise).toLocaleLowerCase("ru").includes(q) ||
+          searchText(e.exercise).toLocaleLowerCase("ru").includes(q) ||
           e.tags.some((t) => t.toLocaleLowerCase("ru").includes(q))),
     );
   }, [items, query, tag]);

@@ -267,17 +267,16 @@ impl Storage {
         Ok(rows)
     }
 
-    /// Days with at least one answer, as whole days since `day_start`
-    /// (0 is that day, -1 the day before), latest first.
-    pub fn active_days(&self, day_start: Timestamp) -> Result<Vec<i64>> {
+    /// Starts of the quarters of an hour with at least one answer, latest
+    /// first. In every time zone a day begins at one of them, so days can be
+    /// counted without reading the whole log.
+    pub fn active_quarters(&self) -> Result<Vec<Timestamp>> {
         let mut stmt = self.conn.prepare(
-            // Integer division truncates toward zero; take the remainder off first to round down.
-            "SELECT DISTINCT (x - ((x % 86400) + 86400) % 86400) / 86400 AS d
-             FROM (SELECT reviewed_at - ?1 AS x FROM review_logs) ORDER BY d DESC",
+            "SELECT DISTINCT reviewed_at / 900 * 900 AS q FROM review_logs ORDER BY q DESC",
         )?;
         let rows = stmt
-            .query_map(params![day_start.as_second()], |r| r.get(0))?
-            .collect::<std::result::Result<Vec<i64>, _>>()?;
+            .query_map([], |r| Ok(ts(r.get(0)?)))?
+            .collect::<std::result::Result<Vec<_>, _>>()?;
         Ok(rows)
     }
 
@@ -386,7 +385,10 @@ mod tests {
             [(a, Rating::Again, false), (b, Rating::Easy, true)]
         );
         assert!(s.log_since(t0() - day * 9).unwrap()[0].first);
-        assert_eq!(s.active_days(t0()).unwrap(), [0, -1, -3]);
+        assert_eq!(
+            s.active_quarters().unwrap(),
+            [t0(), t0() - day, t0() - day * 3]
+        );
         let items = s.reviewed_by_id(&[b, ExerciseId(99)]).unwrap();
         assert_eq!(items.len(), 1);
         assert_eq!(items[0].exercise.id, b);

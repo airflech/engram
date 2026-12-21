@@ -22,6 +22,20 @@ const begin = async (seed: MemorySeed, backend?: Backend) => {
 };
 
 describe("Session", () => {
+  it("does not count the hours a card was left open", async () => {
+    const seed = seedOf({ kind: "true_false", statement: "Железо — металл", answer: true });
+    const backend = createMemoryBackend(seed, { now: NOW });
+    const answer = vi.spyOn(backend, "answer");
+    const { user } = await begin(seed, backend);
+    const shown = performance.now();
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => shown + 9 * 3_600_000);
+    await user.keyboard("1");
+    await user.click(screen.getByRole("button", { name: /^Проверить/ }));
+    clock.mockRestore();
+    expect(await screen.findByRole("status")).toHaveTextContent("Верно");
+    expect(answer.mock.calls[0]?.[2]).toBeLessThanOrEqual(10 * 60_000);
+  });
+
   it("starts from Today and leaves at once when nothing was answered", async () => {
     const { user } = renderApp({
       seed: seedOf({ kind: "true_false", statement: "Железо — металл", answer: true }),
@@ -33,6 +47,31 @@ describe("Session", () => {
     expect(screen.queryByRole("navigation", { name: "Темы" })).not.toBeInTheDocument();
     await user.keyboard("{Escape}");
     expect(await screen.findByRole("button", { name: /Начать повторение/ })).toBeInTheDocument();
+  });
+
+  it("does not run through the cards while Enter is held down", async () => {
+    const { user } = await begin(
+      seedOf(
+        { kind: "type_in", prompt: "Столица Франции?", answers: ["Париж"] },
+        { kind: "type_in", prompt: "Столица Италии?", answers: ["Рим"] },
+      ),
+    );
+    await user.type(screen.getByRole("textbox"), "Лион");
+    await user.keyboard("{Enter>}");
+    expect(await screen.findByRole("button", { name: /Дальше/ })).toHaveFocus();
+    await user.keyboard("{Enter>3/}");
+    expect(screen.getByRole("button", { name: /Дальше/ })).toBeInTheDocument();
+    await user.keyboard("{Enter}");
+    expect(screen.queryByRole("button", { name: /Дальше/ })).not.toBeInTheDocument();
+  });
+
+  it("shows the answer to a card once, however long the key is held", async () => {
+    const { user } = await begin(
+      seedOf({ kind: "flashcard", front: "Вода", back: "H2O", reversible: false }),
+    );
+    await user.keyboard("{Enter>4/}");
+    expect(await screen.findByText("H2O")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Вспомнил/ })).toBeInTheDocument();
   });
 
   it("checks true or false with confidence, and explains", async () => {

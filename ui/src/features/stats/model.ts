@@ -1,7 +1,10 @@
 import type { Stats } from "../../lib/bindings";
 import { t } from "../../i18n";
 
-const DAY = 86_400_000;
+/** The day `days` after `from` by the calendar: a day of a clock change is not 24 hours long. */
+function dayAfter(from: Date, days: number): Date {
+  return new Date(from.getFullYear(), from.getMonth(), from.getDate() + days);
+}
 
 export interface Cell {
   date: Date;
@@ -15,12 +18,10 @@ export interface Cell {
  * after today are `null`, so every column has seven rows.
  */
 export function weeks(activity: readonly number[], today: Date): (Cell | null)[][] {
-  const start = new Date(today);
-  start.setHours(0, 0, 0, 0);
-  start.setTime(start.getTime() - (activity.length - 1) * DAY);
+  const start = dayAfter(today, 1 - activity.length);
   const max = Math.max(0, ...activity);
   const cells: (Cell | null)[] = activity.map((count, i) => ({
-    date: new Date(start.getTime() + i * DAY),
+    date: dayAfter(start, i),
     count,
     level: count === 0 ? 0 : (Math.min(4, Math.ceil((count / max) * 4)) as 1 | 2 | 3 | 4),
   }));
@@ -52,7 +53,7 @@ export function cellLabel(cell: Cell): string {
 export function forecastDay(i: number, today: Date): string {
   if (i === 0) return t().stats.todayDay;
   if (i === 1) return t().stats.tomorrow;
-  const d = new Date(today.getTime() + i * DAY);
+  const d = dayAfter(today, i);
   return new Intl.DateTimeFormat(t().tag, { weekday: "short", day: "numeric" }).format(d);
 }
 

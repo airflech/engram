@@ -86,9 +86,9 @@ fn fields(buf: &[u8], field: u64) -> Vec<&[u8]> {
     out
 }
 
-/// Picture names by zip entry number: JSON `{"0": "a.png"}` in old
+/// Zip entry numbers by picture name: JSON `{"0": "a.png"}` in old
 /// exports, protobuf `MediaEntries { repeated MediaEntry { string name = 1 } }` in new.
-fn media_names(raw: &[u8], compressed: bool) -> Result<Vec<String>, PackError> {
+fn media_names(raw: &[u8], compressed: bool) -> Result<HashMap<String, usize>, PackError> {
     if compressed {
         let buf = unzstd(raw, 64 * 1024 * 1024)?;
         return Ok(fields(&buf, 1)
@@ -99,16 +99,15 @@ fn media_names(raw: &[u8], compressed: bool) -> Result<Vec<String>, PackError> {
                     .map(|n| String::from_utf8_lossy(n).into_owned())
                     .unwrap_or_default()
             })
+            .enumerate()
+            .map(|(i, name)| (name, i))
             .collect());
     }
     let map: HashMap<String, String> = serde_json::from_slice(raw).unwrap_or_default();
-    let mut names = vec![String::new(); map.len()];
-    for (k, v) in map {
-        if let Some(slot) = k.parse::<usize>().ok().and_then(|i| names.get_mut(i)) {
-            *slot = v;
-        }
-    }
-    Ok(names)
+    Ok(map
+        .into_iter()
+        .filter_map(|(number, name)| Some((name, number.parse().ok()?)))
+        .collect())
 }
 
 fn decode_entities(s: &str) -> String {
@@ -117,7 +116,8 @@ fn decode_entities(s: &str) -> String {
     while let Some(at) = rest.find('&') {
         out.push_str(&rest[..at]);
         rest = &rest[at..];
-        let Some(end) = rest[..rest.len().min(12)].find(';') else {
+        // Bytes, not `&str`: the twelfth byte may be the middle of a letter.
+        let Some(end) = rest.bytes().take(12).position(|b| b == b';') else {
             out.push('&');
             rest = &rest[1..];
             continue;
@@ -299,8 +299,7 @@ impl<'a> Archive<'a> {
             return Err(bad("это не колода Anki: в архиве нет коллекции"));
         };
         if let Some(raw) = archive.entry("media", 64 * 1024 * 1024)? {
-            let names = media_names(&raw, archive.compressed)?;
-            archive.files = names.into_iter().enumerate().map(|(i, n)| (n, i)).collect();
+            archive.files = media_names(&raw, archive.compressed)?;
         }
         Ok((archive, db))
     }
@@ -361,6 +360,9 @@ fn exercise_of(fields: &str, picture: &mut dyn FnMut(&str) -> Option<String>) ->
     }
 }
 
+/// Deepest nesting of topics read; what lies deeper goes into the last one.
+const MAX_DEPTH: usize = 50;
+
 /// Topic path of an Anki deck name: `A::B`, or `A\x1fB` in new collections.
 fn deck_path(deck: &str, fallback: &str) -> Vec<String> {
     let path: Vec<String> = deck
@@ -368,6 +370,7 @@ fn deck_path(deck: &str, fallback: &str) -> Vec<String> {
         .flat_map(|p| p.split("::"))
         .map(str::trim)
         .filter(|p| !p.is_empty())
+        .take(MAX_DEPTH)
         .map(str::to_owned)
         .collect();
     if path.is_empty() {
@@ -647,5 +650,47 @@ mod tests {
         assert_eq!(plain("x <img src=y.png> <span", &mut none), "x  <span");
         assert!(!is_cloze("{{c::x}} {{cat}}"));
         assert!(is_cloze("a {{c12::b}}"));
+    }
+
+    #[test]
+    fn a_bare_ampersand_before_any_letters_is_kept() {
+        let mut none = |_: &str| None;
+        for pad in 0..4 {
+            let text = format!("&{}Рок-н-ролл и блюз", "x".repeat(pad));
+            assert_eq!(plain(&text, &mut none), text);
+        }
+        assert_eq!(plain("AT&😀😀😀😀", &mut none), "AT&😀😀😀😀");
+    }
+
+    #[test]
+    fn a_topic_path_of_any_length_is_read() {
+        let deck = vec!["тема"; 60_000].join("::");
+        let path = std::env::temp_dir().join(format!("engram-anki-deep-{}.db", std::process::id()));
+        std::fs::write(
+            &path,
+            legacy_db(&[
+                ("a\u{1f}b", "", 1),
+                ("c\u{1f}d", "", 1),
+                ("e\u{1f}f", "", 1),
+            ]),
+        )
+        .unwrap();
+        Connection::open(&path)
+            .unwrap()
+            .execute(
+                "UPDATE col SET decks = replace(decks, 'Default', ?1)",
+                [&deck],
+            )
+            .unwrap();
+        let db = std::fs::read(&path).unwrap();
+        std::fs::remove_file(&path).unwrap();
+        let f = read_anki(&apkg("collection.anki2", &db, b"{}", &[]), "Колода").unwrap();
+        assert_eq!(crate::preview(&f).exercises, 3);
+    }
+
+    #[test]
+    fn pictures_are_found_by_their_number_even_with_gaps() {
+        let names = media_names(br#"{"7": "a.png", "2": "b.png"}"#, false).unwrap();
+        assert_eq!((names["a.png"], names["b.png"]), (7, 2));
     }
 }

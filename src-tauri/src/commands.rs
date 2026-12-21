@@ -191,7 +191,7 @@ pub mod ops {
         now: Timestamp,
     ) -> Res<()> {
         use engram_service::backups;
-        backups::create(app.storage(), dir, now)?;
+        backups::create_beside(app.storage(), dir, now, Some(name))?;
         let access = app.mcp_access()?;
         // Close the library so its file can be replaced.
         drop(std::mem::replace(
@@ -783,6 +783,26 @@ mod tests {
         let err = ops::restore_backup(&mut app, &dir, &db, "nope.db", later).unwrap_err();
         assert_eq!(err.kind, ErrorKind::NotFound);
         assert_eq!(app.storage().list_spaces().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn the_oldest_backup_can_be_restored_when_the_folder_is_full() {
+        use engram_service::backups;
+        let tmp = tempfile::tempdir().unwrap();
+        let db = tmp.path().join("engram.db");
+        let dir = tmp.path().join("backups");
+        let mut app = Engram::new(Storage::open(&db).unwrap());
+        app.storage().create_space("Мед").unwrap();
+        let hours = |n| now() + jiff::SignedDuration::from_hours(n);
+        let oldest = backups::create(app.storage(), &dir, now()).unwrap();
+        app.storage().create_space("Языки").unwrap();
+        for n in 1..14 {
+            backups::create(app.storage(), &dir, hours(n)).unwrap();
+        }
+        assert_eq!(backups::list(&dir).unwrap().len(), backups::KEEP);
+        ops::restore_backup(&mut app, &dir, &db, &oldest.name, hours(20)).unwrap();
+        assert_eq!(app.storage().list_spaces().unwrap().len(), 1);
+        assert!(dir.join(&oldest.name).exists());
     }
 
     #[test]

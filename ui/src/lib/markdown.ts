@@ -23,6 +23,24 @@ const md = new MarkdownIt("default", {
 });
 md.disable(["link", "autolink", "html_inline", "html_block", "reference"], true);
 
+// The library's own rule also makes © of "(c)", which is a list item in study
+// material: "(a) … (b) … (c) …". Only dashes, the ellipsis and ± are replaced.
+md.core.ruler.at("replacements", (state) => {
+  for (const block of state.tokens) {
+    if (block.type !== "inline") continue;
+    for (const token of block.children ?? []) {
+      if (token.type !== "text") continue;
+      token.content = token.content
+        .replace(/\+-/g, "±")
+        .replace(/\.{2,}/g, "…")
+        .replace(/([?!])…/g, "$1..")
+        .replace(/(^|[^-])---(?=[^-]|$)/gm, "$1—")
+        .replace(/(^|\s)--(?=\s|$)/gm, "$1–")
+        .replace(/(^|[^-\s])--(?=[^-\s]|$)/gm, "$1–");
+    }
+  }
+});
+
 interface Env {
   media?: MediaUrl | undefined;
 }

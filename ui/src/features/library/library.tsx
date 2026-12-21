@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -24,6 +25,14 @@ export interface Library {
 /** How often to look for changes made by another program. */
 const LOOK_EVERY_MS = 3000;
 
+/** Reviews become due by the hour, so an app left open counts them again now and then. */
+const STALE_AFTER_MS = 10 * 60_000;
+
+/** Whether what was read at `from` no longer shows today. */
+const stale = (from: number) =>
+  Date.now() - from >= STALE_AFTER_MS ||
+  new Date(from).toDateString() !== new Date().toDateString();
+
 const LibraryContext = createContext<Library | null>(null);
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -33,26 +42,35 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   const backend = useBackend();
   const [state, setState] = useState<LibraryState>({ status: "loading" });
 
+  const readAt = useRef(0);
+  const read = useCallback(async () => {
+    const at = Date.now();
+    const summary = await backend.todaySummary();
+    readAt.current = at;
+    return summary;
+  }, [backend]);
+
   const refresh = useCallback(async () => {
     try {
-      setState({ status: "ready", summary: await backend.todaySummary() });
+      setState({ status: "ready", summary: await read() });
     } catch (error) {
       setState({ status: "error", message: messageOf(error) });
     }
-  }, [backend]);
+  }, [read]);
 
   useEffect(() => {
     let live = true;
-    backend.todaySummary().then(
+    read().then(
       (summary) => live && setState({ status: "ready", summary }),
       (error: unknown) => live && setState({ status: "error", message: messageOf(error) }),
     );
     return () => {
       live = false;
     };
-  }, [backend]);
+  }, [read]);
 
-  // An AI program may change the library while the app is open. A failure here
+  // An AI program may change the library while the app is open, and midnight
+  // starts a new day. A failure here
   // changes nothing on screen: whatever the learner does next will report it.
   useEffect(() => {
     let live = true;
@@ -60,9 +78,8 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     const look = async () => {
       if (document.visibilityState !== "visible") return;
       const now = await backend.outsideChanges();
-      const changed = seen !== null && now !== seen;
-      if (changed) {
-        const summary = await backend.todaySummary();
+      if (seen !== null && (now !== seen || stale(readAt.current))) {
+        const summary = await read();
         if (live) setState({ status: "ready", summary });
       }
       seen = now;
@@ -76,7 +93,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", quietly);
     };
-  }, [backend]);
+  }, [backend, read]);
 
   const value = useMemo(() => ({ state, refresh }), [state, refresh]);
   return <LibraryContext value={value}>{children}</LibraryContext>;

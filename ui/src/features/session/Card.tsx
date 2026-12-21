@@ -22,7 +22,7 @@ import type {
 import { parseCloze } from "../../lib/cloze";
 import { inWords, short } from "../../lib/interval";
 import { useMediaUrl } from "../../lib/mediaUrl";
-import { useShortcut } from "../../lib/useShortcut";
+import { typing, useShortcut } from "../../lib/useShortcut";
 import { ClozeQuestion, OptionsQuestion } from "./Questions";
 import { CategorizeQuestion, MatchingQuestion, OrderingQuestion } from "./Structured";
 import { AGAIN_WITHIN_MS, itemsOf, mixedOrder, shuffled } from "./session";
@@ -79,6 +79,9 @@ export interface CardProps {
   onAnswer: (answer: Answer, durationMs: number) => Promise<AnswerResult>;
   onNext: () => void;
 }
+
+/** Longer than this nobody thinks over one card: the learner has walked away. */
+const LONGEST_MS = 10 * 60_000;
 
 /** One exercise of a session: ask, check or reveal, then the result. */
 export function Card({ card, crumb, now, onAnswer, onNext }: CardProps) {
@@ -143,7 +146,7 @@ export function Card({ card, crumb, now, onAnswer, onNext }: CardProps) {
     [],
   );
 
-  const elapsed = () => Math.round(performance.now() - shownAt);
+  const elapsed = () => Math.min(LONGEST_MS, Math.round(performance.now() - shownAt));
 
   const response = (): Response | null => {
     switch (content.kind) {
@@ -243,6 +246,16 @@ export function Card({ card, crumb, now, onAnswer, onNext }: CardProps) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
+
+  // Each step puts the focus on its next button, so a key held a moment too
+  // long would press that one too, even give a rating.
+  useEffect(() => {
+    const onRepeat = (e: KeyboardEvent) => {
+      if (e.repeat && (e.key === "Enter" || e.key === " ") && !typing(e.target)) e.preventDefault();
+    };
+    window.addEventListener("keydown", onRepeat, true);
+    return () => window.removeEventListener("keydown", onRepeat, true);
+  }, []);
 
   useShortcut("Enter", () => (self ? reveal() : void check()), { enabled: phase === "ask" });
   useShortcut(" ", reveal, { enabled: phase === "ask" && self });

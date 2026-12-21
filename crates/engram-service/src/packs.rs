@@ -208,19 +208,39 @@ fn check_pictures(checked: &mut Checked, media: &HashMap<String, Vec<u8>>) {
     }
 }
 
+/// The delimiter that gives most of the first rows a question and an answer.
+/// A comma comes last: it is also punctuation, so it may split every row of
+/// a table that is really divided by something else.
+fn delimiter_of(text: &str) -> u8 {
+    let rows = |delimiter: u8| {
+        csv::ReaderBuilder::new()
+            .delimiter(delimiter)
+            .has_headers(false)
+            .flexible(true)
+            .from_reader(text.as_bytes())
+            .records()
+            .take(100)
+            .flatten()
+            .filter(|r| r.iter().take(2).filter(|c| !c.trim().is_empty()).count() == 2)
+            .count()
+    };
+    let mut best = (b'\t', rows(b'\t'));
+    for d in *b";," {
+        let n = rows(d);
+        if n > best.1 {
+            best = (d, n);
+        }
+    }
+    best.0
+}
+
 /// Read a table of flashcards: question, answer and, optionally, tags.
-/// The delimiter (`;`, `,` or tab) is taken from the first line; a first
-/// row of column names is skipped.
+/// The delimiter (tab, `;` or `,`) is found by [`delimiter_of`]; a first row
+/// of column names is skipped.
 pub fn read_csv(text: &str, title: &str) -> std::result::Result<PackFile, PackError> {
     let text = text.trim_start_matches('\u{feff}');
-    let first = text.lines().next().unwrap_or_default();
-    let delimiter = b"\t;,"
-        .iter()
-        .copied()
-        .max_by_key(|d| first.bytes().filter(|b| b == d).count())
-        .unwrap_or(b';');
     let mut reader = csv::ReaderBuilder::new()
-        .delimiter(delimiter)
+        .delimiter(delimiter_of(text))
         .has_headers(false)
         .flexible(true)
         .from_reader(text.as_bytes());
@@ -843,5 +863,41 @@ mod tests {
         assert_eq!(commas.checked.exercise_count(), 1);
         assert!(read_csv("", "T").is_err());
         assert!(read_csv("question,answer\n", "T").is_err());
+    }
+
+    #[test]
+    fn the_delimiter_is_the_one_that_makes_columns() {
+        let cards = |text: &str| -> Vec<(String, String)> {
+            read_csv(text, "T").unwrap().checked.decks[0]
+                .exercises
+                .iter()
+                .map(|px| match &px.exercise.content {
+                    Content::Flashcard { front, back, .. } => (front.clone(), back.clone()),
+                    c => panic!("{c:?}"),
+                })
+                .collect()
+        };
+        let pair = |a: &str, b: &str| (a.to_owned(), b.to_owned());
+        assert_eq!(
+            cards("Кто открыл, когда;Колумб\nСтолица;Париж"),
+            [
+                pair("Кто открыл, когда", "Колумб"),
+                pair("Столица", "Париж")
+            ]
+        );
+        assert_eq!(cards("Кто, где;Колумб"), [pair("Кто, где", "Колумб")]);
+        assert_eq!(cards("\n\nСтолица;Париж"), [pair("Столица", "Париж")]);
+        assert_eq!(
+            cards("\"a; b; c\",d\ne,f"),
+            [pair("a; b; c", "d"), pair("e", "f")]
+        );
+        assert_eq!(
+            cards("два; три; четыре,числа\nПариж,город\nСена,река"),
+            [
+                pair("два; три; четыре", "числа"),
+                pair("Париж", "город"),
+                pair("Сена", "река")
+            ]
+        );
     }
 }
