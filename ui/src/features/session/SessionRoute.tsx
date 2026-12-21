@@ -8,7 +8,16 @@ import { useShortcut } from "../../lib/useShortcut";
 import { useLibrary } from "../library/library";
 import { findDeck, pathOf } from "../library/tree";
 import { Card } from "./Card";
-import { current, finished, next, record, start, summarize, type Session } from "./session";
+import {
+  counter,
+  current,
+  finished,
+  next,
+  record,
+  start,
+  summarize,
+  type Session,
+} from "./session";
 import s from "./Session.module.css";
 import { t } from "../../i18n";
 
@@ -94,6 +103,13 @@ export function SessionRoute({ now, source }: { now: () => Date; source?: StudyS
   }
   if (done) return <Summary session={session} title={words.doneTitle} onDone={leave} />;
 
+  const count = counter(session);
+  const main =
+    count.phase === "first"
+      ? t().progress.of(count.at, count.total)
+      : t().session.repeatsLeft(count.left);
+  const extra =
+    count.phase === "first" && count.toRepeat > 0 ? t().session.toRepeat(count.toRepeat) : "";
   const card = current(session) as QueueCard;
   const update = (f: (s: Session) => Session) =>
     setLoad((l) => (l.status === "ready" ? { ...l, session: f(l.session) } : l));
@@ -104,9 +120,15 @@ export function SessionRoute({ now, source }: { now: () => Date; source?: StudyS
         <Button variant="quiet" shortcut="Esc" onClick={stop}>
           {t().session.finish}
         </Button>
-        <Progress value={session.position} max={session.cards.length} label={t().session.label} />
+        <Progress
+          value={session.position}
+          max={session.cards.length}
+          label={t().session.label}
+          text={[main, extra].filter(Boolean).join(", ")}
+        />
         <span className={s.count}>
-          {t().progress.of(session.position + 1, session.cards.length)}
+          {main}
+          {extra && <span className={s.countExtra}>{extra}</span>}
         </span>
       </header>
       <main className={s.stage}>

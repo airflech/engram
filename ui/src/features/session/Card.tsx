@@ -432,7 +432,7 @@ export function Card({ card, crumb, now, onAnswered, onNext }: CardProps) {
       )}
 
       {revealed && (
-        <section className={s.feedback} aria-label={t().session.answer}>
+        <section className={s.feedback} data-revealed aria-label={t().session.answer}>
           <Revealed content={content} reversed={reversed} />
           {ex.explanation && <Matter className={s.explanation} text={ex.explanation} />}
           <div className={s.ratings} role="group" aria-label={t().session.howWell}>

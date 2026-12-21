@@ -57,6 +57,20 @@ export function record(s: Session, result: AnswerResult, durationMs: number, now
 
 export const next = (s: Session): Session => ({ ...s, position: s.position + 1 });
 
+export type Counter =
+  /** Going through the exercises: the total stays put, repeats are counted apart. */
+  | { phase: "first"; at: number; total: number; toRepeat: number }
+  /** Every exercise was shown once; the ones that came back are left. */
+  | { phase: "repeat"; left: number };
+
+export function counter(s: Session): Counter {
+  const total = new Set(s.cards.map((c) => c.exercise.id)).size;
+  // Repeats go to the end of the queue, so the first `total` cards are all different.
+  if (s.position < total)
+    return { phase: "first", at: s.position + 1, total, toRepeat: s.cards.length - total };
+  return { phase: "repeat", left: s.cards.length - s.answered.length };
+}
+
 export interface Summary {
   /** Distinct exercises answered. */
   exercises: number;

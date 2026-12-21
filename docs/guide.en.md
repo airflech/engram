@@ -66,7 +66,8 @@ Today lists the exercises that are due. Those you are about to forget come first
 
 - engram checks exercises with a right answer (choice, typing, ordering…) itself. Before checking, say how sure you are: a lucky guess comes back sooner.
 - You rate flashcards, pictures and explanations yourself: Forgot, Hard, Recalled or Easy. Each button shows when the exercise comes back.
-- What you forget comes back in the same session a few minutes later.
+- What you forget comes back in the same session a few minutes later. A new exercise is asked once more too, even after a right answer, to make it stick.
+- The counter "43 of 143" shows how many exercises you have gone through. Repeats are counted apart: "12 more to repeat", and after the first round "Repeats, 12 left".
 
 The [FSRS](https://github.com/open-spaced-repetition/fsrs-rs) algorithm schedules reviews: it estimates how likely you are to recall each exercise and brings it back when that drops to about 90%.
 
@@ -111,6 +112,10 @@ Once a day on start, engram saves a copy of the whole library into the `backups`
 ## Language
 
 The interface is in English and Russian. Choose in Settings → Language; by default engram follows the system language. Your topics and exercises are not translated.
+
+## Scale
+
+The interface grows with the window. Set a fixed scale from 90% to 200% in Settings → Scale, or with Ctrl (⌘ on macOS) and +, − or 0; 0 returns to Auto.
 
 ## If something goes wrong
 

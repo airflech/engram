@@ -12,6 +12,7 @@ import { StatsRoute } from "./features/stats/StatsRoute";
 import { TodayRoute } from "./features/today/TodayRoute";
 import { BackendProvider, useBackend, type Backend } from "./lib/backend";
 import { noUpdater, UpdatesProvider, useUpdates, type Updater } from "./lib/updates";
+import { ZoomProvider, type Zoomer } from "./lib/zoom";
 import { CommandPalette } from "./features/palette/CommandPalette";
 import { commandsFor } from "./features/palette/commands";
 import { t } from "./i18n";
@@ -26,6 +27,8 @@ export interface AppProps {
   initialRoute?: Route;
   /** Where updates come from; none outside the desktop app. */
   updater?: Updater;
+  /** Scales the interface to the window; none in a browser, which has its own zoom. */
+  zoomer?: Zoomer | null;
   /** Interface language; the saved or system one when omitted. */
   locale?: Locale;
 }
@@ -36,20 +39,23 @@ export function App({
   now = () => new Date(),
   initialRoute,
   updater = noUpdater,
+  zoomer = null,
   locale,
 }: AppProps) {
   return (
-    <UpdatesProvider updater={updater} checkOnStart={!demo}>
-      <BackendProvider backend={backend}>
-        <LibraryProvider>
-          <NavigationProvider {...(initialRoute && { initial: initialRoute })}>
-            <LocaleProvider {...(locale && { initial: locale })}>
-              <Shell demo={demo} now={now} />
-            </LocaleProvider>
-          </NavigationProvider>
-        </LibraryProvider>
-      </BackendProvider>
-    </UpdatesProvider>
+    <ZoomProvider zoomer={zoomer}>
+      <UpdatesProvider updater={updater} checkOnStart={!demo}>
+        <BackendProvider backend={backend}>
+          <LibraryProvider>
+            <NavigationProvider {...(initialRoute && { initial: initialRoute })}>
+              <LocaleProvider {...(locale && { initial: locale })}>
+                <Shell demo={demo} now={now} />
+              </LocaleProvider>
+            </NavigationProvider>
+          </LibraryProvider>
+        </BackendProvider>
+      </UpdatesProvider>
+    </ZoomProvider>
   );
 }
 

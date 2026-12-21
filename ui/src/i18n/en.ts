@@ -235,6 +235,8 @@ export const en: Messages = {
     result: "Result",
     acceptedSpelling: "Accepted, but it’s spelled: ",
     rightAnswer: "Correct answer: ",
+    toRepeat: (n: number) => `${n} more to repeat`,
+    repeatsLeft: (n: number) => `Repeats, ${n} left`,
     comesBack: "Comes back in a few minutes, in this session.",
     next: (wait: string) => `Next time in ${wait}.`,
     continue: "Next",
@@ -487,6 +489,9 @@ export const en: Messages = {
     title: "Settings",
     language: "Language",
     languageNote: "The language of the interface. Your topics and exercises aren’t translated.",
+    scale: "Scale",
+    scaleAuto: "Auto",
+    scaleNote: "Auto enlarges the interface with the window. Keyboard: Ctrl or ⌘ with +, − and 0.",
     backups: "Backups",
     backupsNote:
       "Every day on start, engram saves a copy of the whole library, pictures included, and keeps the last 14. Restoring replaces the library with a copy; the current state is saved first too.",
