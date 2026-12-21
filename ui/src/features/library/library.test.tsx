@@ -70,3 +70,43 @@ describe("Changes made by another program", () => {
     expect(changes).toHaveBeenCalledTimes(before);
   });
 });
+
+describe("An app left open", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 18, 23, 58) });
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  const start = async () => {
+    const b = createMemoryBackend(sampleLibrary);
+    const summary = vi.spyOn(b, "todaySummary");
+    render(
+      <BackendProvider backend={b}>
+        <LibraryProvider>
+          <Names />
+        </LibraryProvider>
+      </BackendProvider>,
+    );
+    await act(() => vi.advanceTimersByTimeAsync(10));
+    expect(summary).toHaveBeenCalledTimes(1);
+    return summary;
+  };
+
+  it("starts the new day at midnight", async () => {
+    const summary = await start();
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(summary).toHaveBeenCalledTimes(1);
+    await act(() => vi.advanceTimersByTimeAsync(65_000));
+    expect(summary).toHaveBeenCalledTimes(2);
+  });
+
+  it("notices in time what has become due", async () => {
+    vi.setSystemTime(new Date(2026, 11, 18, 12));
+    const summary = await start();
+    await act(() => vi.advanceTimersByTimeAsync(11 * 60_000));
+    expect(summary).toHaveBeenCalledTimes(2);
+  });
+});
