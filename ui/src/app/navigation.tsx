@@ -23,6 +23,7 @@ export type Route =
   | { name: "import" }
   | { name: "generate" }
   | { name: "stats" }
+  | { name: "waiting" }
   | { name: "settings" };
 
 export interface Navigation {

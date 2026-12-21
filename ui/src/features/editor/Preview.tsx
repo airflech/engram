@@ -40,7 +40,7 @@ const Empty = () => <p className={s.placeholder}>{t().editor.previewEmpty}</p>;
 const or = (text: string) =>
   text.trim() ? <Matter className={s.question} text={text} /> : <Empty />;
 
-function Question({ content }: { content: Content }) {
+export function Question({ content }: { content: Content }) {
   switch (content.kind) {
     case "flashcard":
       return or(content.front);
@@ -103,7 +103,7 @@ function Question({ content }: { content: Content }) {
   }
 }
 
-function Answer({ content }: { content: Content }) {
+export function Answer({ content }: { content: Content }) {
   switch (content.kind) {
     case "flashcard":
       return or(content.back);

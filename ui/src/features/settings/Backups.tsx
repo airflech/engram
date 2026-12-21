@@ -3,18 +3,9 @@ import { Button, Dialog } from "../../design-system/components";
 import type { Backup } from "../../lib/bindings";
 import { useBackend } from "../../lib/backend";
 import { useLibrary } from "../library/library";
-import { size } from "./format";
+import { size, when } from "./format";
 import s from "./Settings.module.css";
 import { t } from "../../i18n";
-
-const when = (iso: string) =>
-  new Intl.DateTimeFormat(t().tag, {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date(iso));
 
 type Status =
   | { type: "idle" }

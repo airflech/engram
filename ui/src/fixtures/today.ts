@@ -8,6 +8,7 @@ export const sampleToday: TodaySummary = {
   minutes: 18,
   goal: { daily: 30, done: 12, streak: 6 },
   mistakes: 3,
+  waiting: { exercises: 0, batches: 0 },
   recall: 0.81,
   print: Array.from({ length: 42 }, (_, i) => ({
     ids: [100 + i],

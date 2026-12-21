@@ -29,6 +29,14 @@
   background: var(--color-ink-wash);
 }
 
+.count {
+  margin-left: var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: 400;
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+}
+
 .space {
   display: grid;
   gap: var(--space-1);

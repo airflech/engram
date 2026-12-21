@@ -25,6 +25,8 @@ export interface TodaySummary {
   goal: { daily: number; done: number; streak: number };
   /** Exercises forgotten in the last week and not recalled since. */
   mistakes: number;
+  /** Exercises AI programs added that wait for the learner, and in how many additions. */
+  waiting: { exercises: number; batches: number };
   print: LibraryStroke[];
   /** Average recall over everything reviewed; null before the first review. */
   recall: number | null;
@@ -47,6 +49,7 @@ export function toTodayView(summary: CoreSummary, date: Date): TodaySummary {
     })),
     goal: summary.goal,
     mistakes: summary.mistakes,
+    waiting: summary.waiting,
     print: strokesOf(summary),
     recall: average(summary.print),
   };

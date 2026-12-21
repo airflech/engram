@@ -5,7 +5,7 @@ use engram_core::media::MAX_MEDIA_BYTES;
 use engram_core::pack::{
     self, Checked, CheckedDeck, Pack, PackDeck, PackError, PackExercise, PackIssue,
 };
-use engram_core::{Content, DeckId, Exercise, MediaType, SpaceId};
+use engram_core::{Content, DeckId, Exercise, ExerciseId, MediaType, SpaceId};
 use engram_scheduler::Scheduler;
 use engram_storage::{Storage, StorageError};
 use serde::{Deserialize, Serialize};
@@ -148,9 +148,13 @@ pub fn read_pack(bytes: &[u8]) -> std::result::Result<PackFile, PackError> {
         let text = std::str::from_utf8(bytes).map_err(|_| bad("файл не в кодировке UTF-8"))?;
         (text.to_owned(), HashMap::new())
     };
-    let mut checked = pack::read(&text)?;
+    Ok(with_pictures(pack::read(&text)?, media))
+}
+
+/// A checked pack with its pictures, checked too.
+pub(crate) fn with_pictures(mut checked: Checked, media: HashMap<String, Vec<u8>>) -> PackFile {
     check_pictures(&mut checked, &media);
-    Ok(PackFile { checked, media })
+    PackFile { checked, media }
 }
 
 fn drop_missing_pictures(
@@ -349,14 +353,42 @@ fn exercise_key(ex: &Exercise) -> String {
     serde_json::to_string(ex).expect("an exercise serializes")
 }
 
-struct Importer<'a> {
+/// Puts checked topics into the library, noting what is new there.
+pub(crate) struct Importer<'a> {
     storage: &'a mut Storage,
     media: &'a HashMap<String, Vec<u8>>,
     stored: HashMap<String, String>,
-    report: ImportReport,
+    pub report: ImportReport,
+    pub exercises: Vec<ExerciseId>,
+    pub decks: Vec<DeckId>,
+    /// Stored names of pictures the library did not have.
+    pub pictures: Vec<String>,
 }
 
-impl Importer<'_> {
+impl<'a> Importer<'a> {
+    pub fn new(
+        storage: &'a mut Storage,
+        media: &'a HashMap<String, Vec<u8>>,
+        space: SpaceId,
+    ) -> Self {
+        Self {
+            storage,
+            media,
+            stored: HashMap::new(),
+            report: ImportReport {
+                space_id: space,
+                decks_created: 0,
+                exercises_added: 0,
+                duplicates: 0,
+                rejected: 0,
+                pictures: 0,
+            },
+            exercises: Vec::new(),
+            decks: Vec::new(),
+            pictures: Vec::new(),
+        }
+    }
+
     fn picture(&mut self, name: &str) -> engram_storage::Result<Option<String>> {
         let key = media_key(name);
         if let Some(stored) = self.stored.get(key) {
@@ -365,30 +397,47 @@ impl Importer<'_> {
         let Some(bytes) = self.media.get(key) else {
             return Ok(None);
         };
-        let info = self.storage.add_media(bytes)?;
+        let (info, new) = self.storage.add_media_once(bytes)?;
         self.report.pictures += 1;
+        if new {
+            self.pictures.push(info.name.clone());
+        }
         self.stored.insert(key.to_owned(), info.name.clone());
         Ok(Some(info.name))
     }
 
-    fn deck(
+    /// Store the pictures of an exercise and name them as stored.
+    pub fn with_stored_pictures(&mut self, ex: &Exercise) -> engram_storage::Result<Exercise> {
+        let mut names = HashMap::new();
+        for name in ex.media_refs() {
+            if let Some(stored) = self.picture(name)? {
+                names.insert(name.to_owned(), stored);
+            }
+        }
+        Ok(ex.with_media_renamed(|n| names.get(n).cloned()))
+    }
+
+    /// Add a topic under `parent`, or into the one of that name there.
+    pub fn deck(
         &mut self,
-        space: SpaceId,
         parent: Option<DeckId>,
         deck: &CheckedDeck,
-    ) -> engram_storage::Result<()> {
-        let key = deck.name.trim().to_lowercase();
-        let existing = self
-            .storage
-            .list_decks(space)?
-            .into_iter()
-            .find(|d| d.parent_id == parent && d.name.trim().to_lowercase() == key);
-        let id = if let Some(d) = existing {
-            d.id
+    ) -> engram_storage::Result<DeckId> {
+        let space = self.report.space_id;
+        let id = if let Some(d) = child_named(self.storage, space, parent, &deck.name)? {
+            d
         } else {
             self.report.decks_created += 1;
-            self.storage.create_deck(space, parent, &deck.name)?.id
+            let id = self.storage.create_deck(space, parent, &deck.name)?.id;
+            self.decks.push(id);
+            id
         };
+        self.fill(id, deck)?;
+        Ok(id)
+    }
+
+    /// Add the exercises and subtopics of `deck` into the topic `id`.
+    pub fn fill(&mut self, id: DeckId, deck: &CheckedDeck) -> engram_storage::Result<()> {
         let mut have: HashSet<String> = self
             .storage
             .list_exercises(id)?
@@ -396,27 +445,37 @@ impl Importer<'_> {
             .map(|e| exercise_key(&e.exercise))
             .collect();
         for px in &deck.exercises {
-            let mut names = HashMap::new();
-            for name in px.exercise.media_refs() {
-                if let Some(stored) = self.picture(name)? {
-                    names.insert(name.to_owned(), stored);
-                }
-            }
-            let exercise = px.exercise.with_media_renamed(|n| names.get(n).cloned());
+            let exercise = self.with_stored_pictures(&px.exercise)?;
             if !have.insert(exercise_key(&exercise)) {
                 self.report.duplicates += 1;
                 continue;
             }
             let tags: Vec<&str> = px.tags.iter().map(String::as_str).collect();
-            self.storage.add_exercise(id, &exercise, &tags)?;
+            let added = self.storage.add_exercise(id, &exercise, &tags)?;
+            self.exercises.push(added);
             self.report.exercises_added += 1;
         }
         self.report.rejected += count(deck.rejected);
         for child in &deck.decks {
-            self.deck(space, Some(id), child)?;
+            self.deck(Some(id), child)?;
         }
         Ok(())
     }
+}
+
+/// The topic called `name` right under `parent`, ignoring case.
+pub(crate) fn child_named(
+    storage: &Storage,
+    space: SpaceId,
+    parent: Option<DeckId>,
+    name: &str,
+) -> engram_storage::Result<Option<DeckId>> {
+    let key = name.trim().to_lowercase();
+    Ok(storage
+        .list_decks(space)?
+        .into_iter()
+        .find(|d| d.parent_id == parent && d.name.trim().to_lowercase() == key)
+        .map(|d| d.id))
 }
 
 /// A deck of the library as a pack topic, collecting the pictures it shows.
@@ -477,21 +536,9 @@ impl<S: Scheduler> Engram<S> {
                     }
                     ImportTarget::NewSpace { name } => storage.create_space(name)?.id,
                 };
-                let mut importer = Importer {
-                    storage,
-                    media: &file.media,
-                    stored: HashMap::new(),
-                    report: ImportReport {
-                        space_id: space,
-                        decks_created: 0,
-                        exercises_added: 0,
-                        duplicates: 0,
-                        rejected: 0,
-                        pictures: 0,
-                    },
-                };
+                let mut importer = Importer::new(storage, &file.media, space);
                 for deck in &file.checked.decks {
-                    importer.deck(space, None, deck)?;
+                    importer.deck(None, deck)?;
                 }
                 Ok(importer.report)
             })

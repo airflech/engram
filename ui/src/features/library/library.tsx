@@ -21,6 +21,9 @@ export interface Library {
   refresh: () => Promise<void>;
 }
 
+/** How often to look for changes made by another program. */
+const LOOK_EVERY_MS = 3000;
+
 const LibraryContext = createContext<Library | null>(null);
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -46,6 +49,32 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     );
     return () => {
       live = false;
+    };
+  }, [backend]);
+
+  // An AI program may change the library while the app is open. A failure here
+  // changes nothing on screen: whatever the learner does next will report it.
+  useEffect(() => {
+    let live = true;
+    let seen: number | null = null;
+    const look = async () => {
+      if (document.visibilityState !== "visible") return;
+      const now = await backend.outsideChanges();
+      const changed = seen !== null && now !== seen;
+      if (changed) {
+        const summary = await backend.todaySummary();
+        if (live) setState({ status: "ready", summary });
+      }
+      seen = now;
+    };
+    const quietly = () => void look().catch(() => {});
+    quietly();
+    const timer = setInterval(quietly, LOOK_EVERY_MS);
+    document.addEventListener("visibilitychange", quietly);
+    return () => {
+      live = false;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", quietly);
     };
   }, [backend]);
 

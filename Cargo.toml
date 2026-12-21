@@ -15,6 +15,7 @@ engram-storage = { path = "crates/engram-storage" }
 engram-scheduler = { path = "crates/engram-scheduler" }
 engram-service = { path = "crates/engram-service" }
 engram-ai = { path = "crates/engram-ai" }
+engram-mcp = { path = "crates/engram-mcp" }
 jiff = { version = "0.2", default-features = false, features = ["std", "serde"] }
 ts-rs = { version = "12", default-features = false, features = ["serde-compat", "no-serde-warnings"] }
 serde = { version = "1", features = ["derive"] }
@@ -31,6 +32,9 @@ reqwest = { version = "0.13", default-features = false, features = ["rustls-no-p
 rustls = { version = "0.23", default-features = false, features = ["ring"] }
 tokio = { version = "1", default-features = false }
 keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust", "vendored"] }
+# No default features: they bring chrono, which nothing here needs.
+rmcp = { version = "3.16", default-features = false, features = ["macros", "server", "transport-io"] }
+base64 = "0.23"
 proptest = "1"
 tempfile = "3"
 

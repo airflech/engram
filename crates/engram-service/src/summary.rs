@@ -30,6 +30,24 @@ pub struct TodaySummary {
     /// Every exercise as a stroke of the memory print, topic by topic in
     /// sidebar order.
     pub print: Vec<Mark>,
+    /// Additions of AI programs that wait for the learner; not counted above.
+    pub waiting: Waiting,
+}
+
+/// What waits for the learner to let it into the library.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct Waiting {
+    pub exercises: u32,
+    /// Additions; one may bring a topic and no exercises.
+    pub batches: u32,
+}
+
+impl Waiting {
+    fn of(storage: &Storage) -> Result<Self> {
+        let (exercises, batches) = storage.count_waiting()?;
+        Ok(Self { exercises, batches })
+    }
 }
 
 /// One exercise in the memory print.
@@ -96,7 +114,7 @@ fn depth_of(id: DeckId, by_id: &HashMap<DeckId, &Deck>) -> u32 {
     d
 }
 
-fn path_of(id: DeckId, by_id: &HashMap<DeckId, &Deck>) -> Vec<String> {
+pub(crate) fn path_of(id: DeckId, by_id: &HashMap<DeckId, &Deck>) -> Vec<String> {
     let mut out = Vec::new();
     let mut cur = Some(id);
     while let Some(c) = cur {
@@ -109,7 +127,7 @@ fn path_of(id: DeckId, by_id: &HashMap<DeckId, &Deck>) -> Vec<String> {
 }
 
 #[allow(clippy::cast_precision_loss)] // counts of exercises are far below 2^52
-fn mean(values: &[f64]) -> Option<f64> {
+pub(crate) fn mean(values: &[f64]) -> Option<f64> {
     (!values.is_empty()).then(|| values.iter().sum::<f64>() / values.len() as f64)
 }
 
@@ -241,6 +259,7 @@ pub(crate) fn build<S: Scheduler>(
         goal: app.goal(day_start)?,
         mistakes: u32::try_from(app.mistakes(day_start)?.len()).unwrap_or(u32::MAX),
         print: print_of(storage, &all_decks, &recall)?,
+        waiting: Waiting::of(storage)?,
     })
 }
 

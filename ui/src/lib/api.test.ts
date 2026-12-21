@@ -88,6 +88,16 @@ describe("api", () => {
       [api.readImportText("{}"), "read_import_text"],
       [api.importPending({ type: "space", id: 1 }), "import_pending"],
       [api.exportPack({ type: "deck", id: 1 }), "export_pack"],
+      [api.outsideChanges(), "outside_changes"],
+      [api.mcpAccess(), "mcp_access"],
+      [api.setMcpAccess({ enabled: true, reviewFirst: false, topics: null }), "set_mcp_access"],
+      [api.mcpConnection(), "mcp_connection"],
+      [api.mcpBatches(), "mcp_batches"],
+      [api.previewMcpUndo(1), "preview_mcp_undo"],
+      [api.undoMcpBatch(1, false), "undo_mcp_batch"],
+      [api.mcpWaiting(), "mcp_waiting"],
+      [api.acceptMcpBatch(1, [2]), "accept_mcp_batch"],
+      [api.discardMcpBatch(1), "discard_mcp_batch"],
     ];
     await Promise.all(calls.map(([p]) => p));
     expect(core.invoke.mock.calls.map((c) => c[0])).toEqual(calls.map(([, name]) => name));

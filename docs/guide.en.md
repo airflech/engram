@@ -91,6 +91,28 @@ The key is kept in the system’s secure storage (Keychain, Windows Credential M
 
 Without a key, any AI chat will do: the Import screen has a ready prompt. Copy it, fill in the topic and the number of exercises, send it with your notes to ChatGPT, Claude or another model, save the answer to a file and import it. The pack format is described in [import.md](import.md).
 
+## Connect an AI program
+
+Claude, Claude Code and other programs that support MCP can work with your library directly: “see what I am forgetting in biochemistry and add exercises for it”.
+
+1. Open Settings → Connect an AI program and tick “Allow access”.
+2. Press “Copy the settings” and paste the text into the program’s settings. In Claude that is the Developer section, button Edit Config. If the file already has `mcpServers`, add only the `engram` part to it. For Claude Code on macOS and Linux there is a ready command.
+3. Restart the AI program. Engram itself may be closed.
+
+**What the program can do:** see spaces and topics, search exercises, see what is slipping, create topics and add exercises of every type. **What it can’t do:** delete or change your exercises, answer for you or move your reviews.
+
+**What leaves your computer.** Whatever the program reads is sent to the service of its model: for Claude that is Anthropic. To share less, pick “Chosen topics only”: the program sees them, their subtopics and the name of the space. This limits the connection to Engram; a program you allowed to read files on your computer can also open the library file itself.
+
+**Checking before adding.** Tick “Show me what they add first”, and new exercises go to “Waiting for you”. Until you accept them they are in neither reviews nor counts.
+
+**Undoing.** Every addition can be undone as a whole in the list “What programs added”. Exercises you have already answered or changed stay; the undo window lets you remove them too, with the answers. Engram tells you how much will go before removing anything.
+
+A program can add at most 100 exercises at a time and 1000 a day.
+
+- The program can’t find Engram after you moved the app: copy the settings again.
+- After an update, open Engram once and restart the AI program.
+- After restoring a backup, access may switch off so that an old copy does not open more than you allow now. Check the setting and switch it on again.
+
 ## Backups and your data
 
 All data stays on your computer, in one SQLite file:

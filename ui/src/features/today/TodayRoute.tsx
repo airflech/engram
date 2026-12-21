@@ -32,6 +32,7 @@ export function TodayRoute({ now }: { now: () => Date }) {
         {...(today.dueCount > 0 && { onStart: () => go({ name: "session" }) })}
         describe={describe}
         onTopic={(deckId) => go({ name: "deck", deckId })}
+        onWaiting={() => go({ name: "waiting" })}
         onMistakes={() => go({ name: "session", source: { type: "mistakes" } })}
       />
     );

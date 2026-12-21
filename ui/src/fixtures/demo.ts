@@ -1,6 +1,7 @@
 import type { Exercise, Ink, Rating } from "../lib/bindings";
 import type { MemorySeed } from "../lib/memoryBackend";
 import { sampleLibrary } from "./library";
+import type { SeedWaiting } from "../lib/memoryMcp";
 import { sampleLibraryEn } from "./library.en";
 
 type Cards = Record<number, [front: string, back: string][]>;
@@ -119,6 +120,71 @@ const EN: Cards = {
   ],
 };
 
+/** What an AI program suggested, for the browser demo. */
+const SUGGESTED: Record<"ru" | "en", { path: string[]; exercises: Exercise[] }> = {
+  ru: {
+    path: ["Биохимия", "Гормоны"],
+    exercises: [
+      {
+        kind: "type_in",
+        prompt: "Какой гормон снижает уровень глюкозы в крови?",
+        answers: ["инсулин"],
+        explanation: "Инсулин выделяют **β-клетки** поджелудочной железы.",
+      },
+      {
+        kind: "multiple_choice",
+        prompt: "Где вырабатывается адреналин?",
+        options: [
+          { text: "В мозговом слое надпочечников", correct: true },
+          { text: "В корковом слое надпочечников", correct: false },
+          { text: "В щитовидной железе", correct: false },
+        ],
+      },
+      {
+        kind: "matching",
+        prompt: "Соедините железу и гормон",
+        pairs: [
+          { left: "Щитовидная", right: "тироксин" },
+          { left: "Поджелудочная", right: "глюкагон" },
+          { left: "Гипофиз", right: "гормон роста" },
+        ],
+      },
+    ],
+  },
+  en: {
+    path: ["Biochemistry", "Hormones"],
+    exercises: [
+      {
+        kind: "type_in",
+        prompt: "Which hormone lowers blood glucose?",
+        answers: ["insulin"],
+        explanation: "Insulin is released by the **β-cells** of the pancreas.",
+      },
+      {
+        kind: "multiple_choice",
+        prompt: "Where is adrenaline made?",
+        options: [
+          { text: "In the adrenal medulla", correct: true },
+          { text: "In the adrenal cortex", correct: false },
+          { text: "In the thyroid", correct: false },
+        ],
+      },
+      {
+        kind: "matching",
+        prompt: "Match the gland and the hormone",
+        pairs: [
+          { left: "Thyroid", right: "thyroxine" },
+          { left: "Pancreas", right: "glucagon" },
+          { left: "Pituitary", right: "growth hormone" },
+        ],
+      },
+    ],
+  },
+};
+
+/** The topic one addition of the demo went to, and its exercises: two answered, the rest new. */
+const ADDED = { batch: 900, deck: 21 };
+
 const DAY = 86_400_000;
 
 /**
@@ -162,10 +228,28 @@ export function demoLibrary(locale: "ru" | "en", now = new Date()): MemorySeed {
     21: "green",
     40: "blue",
   };
+  const added = exercises.filter((e) => e.deckId === ADDED.deck).slice(0, 2);
+  added.forEach((e) => (e.batch = ADDED.batch));
+  const waiting: SeedWaiting = {
+    id: ADDED.batch + 1,
+    client: "Claude",
+    createdAt: at(0),
+    spaceId: 1,
+    ...SUGGESTED[locale],
+  };
   return {
     ...base,
+    batches: [{ id: ADDED.batch, client: "Claude", createdAt: at(1) }],
+    waiting: [waiting],
     decks: (base.decks ?? []).map((d) => ({ ...d, ...(inks[d.id] && { ink: inks[d.id] }) })),
-    exercises: [...exercises, ...(base.exercises ?? []).map((e) => ({ ...e, createdAt: at(0) }))],
+    exercises: [
+      ...exercises,
+      ...(base.exercises ?? []).map((e) => ({
+        ...e,
+        createdAt: at(0),
+        ...(e.deckId === ADDED.deck && { batch: ADDED.batch }),
+      })),
+    ],
     log,
   };
 }

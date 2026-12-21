@@ -6,10 +6,13 @@ import { previewText } from "./exercise";
 import { grade, ratingFor } from "./grade";
 import { goalOf, mistakes, statsOf, type LogEntry } from "./memoryStats";
 import { previewOf, readCsvText, readPackText, type ReadDeck, type ReadPack } from "./memoryPacks";
+import { createMemoryMcp, type SeedBatch, type SeedWaiting } from "./memoryMcp";
 import { EXTENSION, MAX_MEDIA_BYTES, MIME, sniffMedia } from "./media";
 import type {
   AiSetup,
   Backup,
+  BatchId,
+  Connection,
   Content,
   DeckId,
   DeckSummary,
@@ -59,6 +62,10 @@ interface Deck {
   position: number;
   /** Chosen colour; otherwise it follows from the id, as in the core. */
   ink?: Ink;
+  /** The addition of an AI program it came with. */
+  batch?: BatchId;
+  /** The learner changed it since. */
+  changed?: boolean;
 }
 interface Stored {
   id: ExerciseId;
@@ -69,6 +76,10 @@ interface Stored {
   reviewed: boolean;
   /** Days the memory holds after the last answer; by default the interval of its rating. */
   stability?: number;
+  /** The addition of an AI program it came with. */
+  batch?: BatchId;
+  /** The learner changed it since. */
+  changed?: boolean;
 }
 
 export interface MemorySeed {
@@ -79,6 +90,11 @@ export interface MemorySeed {
   media?: Record<string, string>;
   /** Answers given before, oldest first. */
   log?: { exerciseId: ExerciseId; at: string; rating: Rating; durationMs?: number }[];
+  /** Additions of AI programs; topics and exercises name theirs in `batch`. */
+  batches?: SeedBatch[];
+  /** Additions the learner has not let in yet. */
+  waiting?: SeedWaiting[];
+  connection?: Partial<Connection>;
 }
 
 async function sha256(bytes: Uint8Array): Promise<string> {
@@ -266,6 +282,11 @@ export function createMemoryBackend(
     return [...(d.parentId === null ? [] : pathTo(d.parentId)), d.name];
   };
 
+  const mcp = createMemoryMcp(
+    { spaces, decks, exercises, newId: () => nextId++, pathTo, now, run },
+    seed,
+  );
+
   type Snapshot = {
     spaces: Space[];
     decks: Deck[];
@@ -302,6 +323,7 @@ export function createMemoryBackend(
   };
 
   return {
+    ...mcp.api,
     listBackups: () => resolve(backups.map((b) => b.backup)),
     createBackup: () => run(takeBackup),
     restoreBackup: (backupName) =>
@@ -361,6 +383,7 @@ export function createMemoryBackend(
           ),
           goal: goalOf(log, dayStart(), daily),
           mistakes: mistakes(log, dayStart()).length,
+          waiting: mcp.summary(),
           spaces: spacesInOrder().map((s) => ({
             id: s.id,
             name: s.name,
@@ -509,7 +532,7 @@ export function createMemoryBackend(
       }),
     setDeckInk: (id, ink) =>
       run(() => {
-        deck(id).ink = ink;
+        Object.assign(deck(id), { ink, changed: true });
         return null;
       }),
     renameDeck: (id, raw) =>
@@ -518,6 +541,7 @@ export function createMemoryBackend(
         const d = deck(id);
         checkSibling(d.spaceId, d.parentId, n, id);
         d.name = n;
+        d.changed = true;
         return null;
       }),
     moveDeck: (id, parentId) =>
@@ -530,6 +554,7 @@ export function createMemoryBackend(
         }
         checkSibling(d.spaceId, parentId, d.name, id);
         d.parentId = parentId;
+        d.changed = true;
         return null;
       }),
     deleteDeck: (id) =>
@@ -563,12 +588,13 @@ export function createMemoryBackend(
         const e = stored(id);
         validate(exercise);
         e.exercise = structuredClone(exercise);
+        e.changed = true;
         return null;
       }),
     moveExercise: (id, deckId) =>
       run(() => {
         deck(deckId);
-        stored(id).deckId = deckId;
+        Object.assign(stored(id), { deckId, changed: true });
         return null;
       }),
     deleteExercise: (id) =>
@@ -579,7 +605,7 @@ export function createMemoryBackend(
       }),
     setTags: (id, tags) =>
       run(() => {
-        stored(id).tags = cleanTags(tags);
+        Object.assign(stored(id), { tags: cleanTags(tags), changed: true });
         return null;
       }),
     listTags: () => run(() => cleanTags(exercises.flatMap((e) => e.tags))),

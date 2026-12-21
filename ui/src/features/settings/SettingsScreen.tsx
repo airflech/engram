@@ -1,4 +1,5 @@
 import { AiModel } from "../ai/AiModel";
+import { ConnectProgram } from "../assistant/ConnectProgram";
 import { Backups } from "./Backups";
 import { Updates } from "./Updates";
 import s from "./Settings.module.css";
@@ -17,6 +18,7 @@ export function SettingsScreen() {
       <Scale />
       <NewPerDay />
       <AiModel />
+      <ConnectProgram />
       <Backups />
       <Updates />
     </div>

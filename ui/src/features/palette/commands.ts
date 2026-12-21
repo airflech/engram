@@ -52,6 +52,8 @@ export function commandsFor(
       title: t().palette.mistakes,
       run: () => go({ name: "session", source: { type: "mistakes" } }),
     });
+  if (summary.waiting.batches > 0)
+    out.push({ id: "waiting", title: t().waiting.title, run: () => go({ name: "waiting" }) });
   if (extra.backup) out.push({ id: "backup", title: t().palette.backup, run: extra.backup });
   for (const space of summary.spaces) {
     const names = new Map(space.decks.map((d) => [d.id, d]));

@@ -7,3 +7,13 @@ export function size(bytes: number): string {
     (bytes / 1024 / 1024).toLocaleString(t().tag, { maximumFractionDigits: 1 }),
   );
 }
+
+/** "18 декабря 2026 г. в 09:30" */
+export const when = (iso: string) =>
+  new Intl.DateTimeFormat(t().tag, {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(iso));

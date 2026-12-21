@@ -113,7 +113,16 @@ impl Storage {
         state: &MemoryState,
         record: &ReviewRecord,
     ) -> Result<()> {
-        let tx = self.conn.savepoint()?;
+        self.atomically(|s| s.record_review_now(id, state, record))
+    }
+
+    fn record_review_now(
+        &self,
+        id: ExerciseId,
+        state: &MemoryState,
+        record: &ReviewRecord,
+    ) -> Result<()> {
+        let tx = &self.conn;
         let exists: bool = tx.query_row(
             "SELECT EXISTS(SELECT 1 FROM exercises WHERE id = ?1)",
             params![id.0],
@@ -122,7 +131,7 @@ impl Storage {
         if !exists {
             return Err(StorageError::NotFound("exercise"));
         }
-        save_state(&tx, id, state)?;
+        save_state(tx, id, state)?;
         tx.execute(
             "INSERT INTO review_logs (exercise_id, reviewed_at, rating, confidence, duration_ms) VALUES (?1, ?2, ?3, ?4, ?5)",
             params![
@@ -133,7 +142,6 @@ impl Storage {
                 record.duration_ms
             ],
         )?;
-        tx.commit()?;
         Ok(())
     }
 
