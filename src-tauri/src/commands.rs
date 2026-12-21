@@ -233,8 +233,18 @@ pub mod ops {
             .collect()
     }
 
-    pub fn today_queue(app: &Engram, now: Timestamp, day_start: Timestamp) -> Res<Vec<QueueCard>> {
-        Ok(cards(app.today_queue(now, day_start)?))
+    /// Today's portion, or with `more` another one after it.
+    pub fn today_queue(
+        app: &Engram,
+        now: Timestamp,
+        day_start: Timestamp,
+        more: bool,
+    ) -> Res<Vec<QueueCard>> {
+        Ok(cards(if more {
+            app.more_queue(now, day_start)?
+        } else {
+            app.today_queue(now, day_start)?
+        }))
     }
 
     pub fn preview_intervals(
@@ -385,8 +395,10 @@ mod handlers {
     }
 
     #[tauri::command]
-    pub fn today_queue(state: State<'_>, day_start: Timestamp) -> Res<Vec<QueueCard>> {
-        with(&state, |a| ops::today_queue(a, Timestamp::now(), day_start))
+    pub fn today_queue(state: State<'_>, day_start: Timestamp, more: bool) -> Res<Vec<QueueCard>> {
+        with(&state, |a| {
+            ops::today_queue(a, Timestamp::now(), day_start, more)
+        })
     }
 
     /// Every exercise of a topic and its subtopics, for review before an exam.
@@ -446,6 +458,12 @@ mod handlers {
     #[tauri::command]
     pub fn set_new_per_day(state: State<'_>, count: u32) -> Res<()> {
         with(&state, |a| Ok(a.set_new_per_day(count)?))
+    }
+
+    /// Minutes a day to review; 0 takes everything at once.
+    #[tauri::command]
+    pub fn set_portion(state: State<'_>, minutes: u32) -> Res<()> {
+        with(&state, |a| Ok(a.set_portion_minutes(minutes)?))
     }
 
     #[tauri::command]
@@ -872,8 +890,13 @@ mod tests {
         let id = ops::add_exercise(&mut app, deck, &tf(), &["экзамен".into()]).unwrap();
         let listed = ops::list_exercises(&app, deck).unwrap();
         assert_eq!(listed[0].tags, ["экзамен"]);
-        let queue =
-            ops::today_queue(&app, now(), now() - jiff::SignedDuration::from_hours(9)).unwrap();
+        let queue = ops::today_queue(
+            &app,
+            now(),
+            now() - jiff::SignedDuration::from_hours(9),
+            false,
+        )
+        .unwrap();
         assert_eq!(queue.len(), 1);
         assert_eq!(queue[0].retrievability, None);
         let previews = ops::preview_intervals(&app, id, now()).unwrap();
@@ -1043,6 +1066,8 @@ mod tests {
             s::Answer::decl(&cfg),
             s::AnswerResult::decl(&cfg),
             s::TodaySummary::decl(&cfg),
+            s::Portion::decl(&cfg),
+            s::PortionChoice::decl(&cfg),
             s::SpaceSummary::decl(&cfg),
             c::Ink::decl(&cfg),
             s::Mark::decl(&cfg),

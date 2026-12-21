@@ -99,7 +99,8 @@ export type DeckId = number;
 
 export type DeckSummary = { id: DeckId, parentId: DeckId | null, name: string, depth: number, 
 /**
- * Due reviews and available new exercises in this deck itself.
+ * Due reviews and available new exercises in this deck itself, whether
+ * or not they fit into today's portion.
  */
 due: number, 
 /**
@@ -172,8 +173,8 @@ daily: number,
  */
 done: number, 
 /**
- * Days in a row with at least one answer, up to today. Not broken
- * until a whole day passes without answers.
+ * Days with at least one answer in the current run, up to today. One
+ * missed day a week does not end it; see [`streaks`].
  */
 streak: number, };
 
@@ -274,6 +275,44 @@ path: string, message: string, };
 
 export type Pair = { left: string, right: string, };
 
+export type Portion = { 
+/**
+ * Minutes a day the learner chose; 0 takes everything at once.
+ */
+minutes: number, 
+/**
+ * There is enough work for the choice to matter.
+ */
+choosable: boolean, 
+/**
+ * Due exercises left for later, after today's portion.
+ */
+waiting: number, 
+/**
+ * Exercises in one more portion when today's is finished; 0 until then.
+ */
+more: number, 
+/**
+ * Minutes one more portion takes.
+ */
+moreMinutes: number, 
+/**
+ * More is due than a whole portion holds, so new material waits.
+ */
+behind: boolean, 
+/**
+ * Average recall now of everything due; `None` with nothing due.
+ */
+recall: number | null, choices: Array<PortionChoice>, };
+
+export type PortionChoice = { minutes: number, 
+/**
+ * Days until everything due fits into a portion of this size: 0 is
+ * today, `None` when two months are not enough. Only worked out while
+ * the learner is behind.
+ */
+days: number | null, };
+
 export type PreviewDeck = { name: string, exercises: number, rejected: number, decks: Array<PreviewDeck>, };
 
 export type Protocol = "claude" | "open_ai";
@@ -329,7 +368,7 @@ mistakes: number, };
 
 export type TodaySummary = { 
 /**
- * Reviews due plus new exercises available today.
+ * Exercises left in today's portion, reviews and new ones.
  */
 dueCount: number, newCount: number, 
 /**
@@ -340,6 +379,10 @@ minutes: number, spaces: Array<SpaceSummary>,
  * Weakest due exercises, weakest first.
  */
 fading: Array<FadingItem>, goal: Goal, 
+/**
+ * How the day's work is portioned out.
+ */
+portion: Portion, 
 /**
  * Exercises forgotten in the last week and not recalled since.
  */

@@ -47,7 +47,7 @@ describe("TodayScreen goal and mistakes", () => {
     expect(bar).toHaveAttribute("aria-valuenow", "12");
     expect(bar).toHaveAttribute("aria-valuemax", "30");
     expect(screen.getByText("12 из 30 ответов на сегодня")).toBeInTheDocument();
-    expect(screen.getByText("6 дней подряд")).toBeInTheDocument();
+    expect(screen.getByText("Серия: 6 дней")).toBeInTheDocument();
   });
 
   it("hides the goal when it is off and nothing was studied", () => {

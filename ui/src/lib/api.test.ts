@@ -64,6 +64,7 @@ describe("api", () => {
     await api.todayQueue(new Date(2026, 11, 18, 9));
     expect(core.invoke).toHaveBeenLastCalledWith("today_queue", {
       dayStart: new Date(2026, 11, 18).toISOString(),
+      more: false,
     });
   });
 
@@ -71,6 +72,7 @@ describe("api", () => {
     core.invoke.mockResolvedValue(null);
     const calls: [Promise<unknown>, string][] = [
       [api.todaySummary(), "today_summary"],
+      [api.setPortion(20), "set_portion"],
       [api.previewIntervals(1), "preview_intervals"],
       [api.createSpace("A"), "create_space"],
       [api.renameSpace(1, "B"), "rename_space"],

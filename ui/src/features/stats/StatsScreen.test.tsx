@@ -38,7 +38,7 @@ describe("Statistics", () => {
     expect(
       await screen.findByRole("heading", { level: 1, name: /За полгода 2 ответа/ }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/1 день подряд/)).toBeInTheDocument();
+    expect(screen.getByText(/Серия занятий: 1 день/)).toBeInTheDocument();
     const heat = screen.getByRole("list", { name: "Ответы по дням за полгода" });
     expect(within(heat).getByText(/17 декабря: 2 ответа/)).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Работа над ошибками" })).toHaveTextContent(

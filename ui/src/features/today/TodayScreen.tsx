@@ -3,6 +3,7 @@ import { Button, Print, Progress, Trace } from "../../design-system/components";
 import { inkStyle } from "../../design-system/ink";
 import { useShortcut } from "../../lib/useShortcut";
 import type { LibraryStroke } from "../library/print";
+import { PortionPicker } from "./PortionPicker";
 import { formatDay, goalText, headline, overdueText, streakText, type TodaySummary } from "./model";
 import s from "./TodayScreen.module.css";
 import { t } from "../../i18n";
@@ -11,6 +12,9 @@ export interface TodayScreenProps {
   today: TodaySummary;
   /** Omitted until study sessions exist; the button is then disabled. */
   onStart?: () => void;
+  /** Start one more portion after today's is finished. */
+  onMore?: () => void;
+  onPortion?: (minutes: number) => Promise<void>;
   onMistakes?: () => void;
   onWaiting?: () => void;
   onTopic?: (deckId: number) => void;
@@ -21,12 +25,14 @@ export interface TodayScreenProps {
 export function TodayScreen({
   today,
   onStart,
+  onMore,
+  onPortion,
   onMistakes,
   onWaiting,
   onTopic,
   describe,
 }: TodayScreenProps) {
-  const { goal } = today;
+  const { goal, portion } = today;
   const nothingDue = today.dueCount === 0;
   useShortcut("Enter", () => onStart?.(), { enabled: Boolean(onStart) && !nothingDue });
   return (
@@ -34,16 +40,32 @@ export function TodayScreen({
       <div className={s.hero} data-print={today.print.length > 0 ? "" : undefined}>
         <div>
           <p className={s.date}>{formatDay(today.date)}</p>
-          <h1 className={s.headline}>{headline(today.dueCount, today.minutes)}</h1>
-          {nothingDue ? (
+          <h1 className={s.headline}>
+            {portion.more > 0 ? t().today.portion.done : headline(today.dueCount, today.minutes)}
+          </h1>
+          {portion.more > 0 ? (
+            <>
+              <p className={s.note}>{t().today.portion.doneNote}</p>
+              <Button variant="quiet" className={s.start} onClick={onMore} disabled={!onMore}>
+                {t().today.portion.more(portion.more, portion.moreMinutes)}
+              </Button>
+            </>
+          ) : nothingDue ? (
             <p className={s.note}>{t().today.nothingDue}</p>
           ) : (
             <>
               <Button className={s.start} shortcut="Enter" onClick={onStart} disabled={!onStart}>
                 {t().today.start}
               </Button>
-              <p className={s.note}>{t().today.order}</p>
+              {!portion.behind && <p className={s.note}>{t().today.order}</p>}
             </>
+          )}
+          {portion.choosable && (
+            <PortionPicker
+              portion={portion}
+              today={today.date}
+              {...(onPortion && { onChange: onPortion })}
+            />
           )}
 
           {(goal.daily > 0 || goal.streak > 0) && (

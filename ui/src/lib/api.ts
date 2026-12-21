@@ -87,7 +87,11 @@ export async function getAppInfo(): Promise<AppInfo | null> {
 
 export const api = {
   todaySummary: (now?: Date) => call<TodaySummary>("today_summary", { dayStart: startOfDay(now) }),
-  todayQueue: (now?: Date) => call<QueueCard[]>("today_queue", { dayStart: startOfDay(now) }),
+  /** Today's portion, or with `more` another one after it. */
+  todayQueue: (now?: Date, more = false) =>
+    call<QueueCard[]>("today_queue", { dayStart: startOfDay(now), more }),
+  /** Minutes a day to review; 0 takes everything at once. */
+  setPortion: (minutes: number) => call<null>("set_portion", { minutes }),
   /** Every exercise of a topic and its subtopics, for review before an exam. */
   deckQueue: (deckId: DeckId) => call<QueueCard[]>("deck_queue", { deckId }),
   /** Exercises forgotten in the last week and not recalled since. */

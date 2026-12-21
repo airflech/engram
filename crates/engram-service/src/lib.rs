@@ -9,6 +9,7 @@ mod anki;
 pub mod assistant;
 pub mod backups;
 mod packs;
+mod portion;
 mod queue;
 mod stats;
 mod summary;
@@ -19,6 +20,7 @@ pub use packs::{
     preview, read_csv, read_pack, ExportTarget, ImportPreview, ImportReport, ImportTarget,
     PackFile, PreviewDeck,
 };
+pub use portion::{Portion, PortionChoice, DEFAULT_PORTION, MAX_PORTION, PORTIONS};
 pub use queue::{interleave, QueueItem};
 pub use stats::{Goal, Maturity, Stats, ACTIVITY_DAYS, DEFAULT_GOAL, FORECAST_DAYS, MAX_GOAL};
 pub use summary::{DeckSummary, FadingItem, Mark, SpaceSummary, TodaySummary, Waiting};
@@ -162,36 +164,6 @@ impl<S: Scheduler> Engram<S> {
     fn new_budget(&self, day_start: Timestamp) -> Result<u32> {
         let seen = self.storage.new_seen_since(day_start)?;
         Ok(self.new_per_day()?.saturating_sub(seen))
-    }
-
-    /// Today's queue: due reviews, weakest memory first, then today's new
-    /// material; topics interleaved so the same deck rarely repeats twice
-    /// in a row.
-    pub fn today_queue(&self, now: Timestamp, day_start: Timestamp) -> Result<Vec<QueueItem>> {
-        let mut due: Vec<QueueItem> = self
-            .storage
-            .due_exercises(now, None, self.settings.max_reviews)?
-            .into_iter()
-            .map(|d| QueueItem {
-                retrievability: Some(self.scheduler.retrievability(&d.state, now)),
-                exercise: d.exercise,
-            })
-            .collect();
-        due.sort_by(|a, b| {
-            a.retrievability
-                .partial_cmp(&b.retrievability)
-                .unwrap_or(std::cmp::Ordering::Equal)
-        });
-        let fresh = self
-            .storage
-            .new_exercises(None, self.new_budget(day_start)?)?
-            .into_iter()
-            .map(|e| QueueItem {
-                exercise: e,
-                retrievability: None,
-            });
-        due.extend(fresh);
-        Ok(interleave(due))
     }
 
     /// Record an answer and schedule the next review.

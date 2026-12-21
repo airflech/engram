@@ -66,6 +66,12 @@ Questions and answers support Markdown, LaTeX formulas (`$a^2 + b^2 = c^2$`) and
 
 Today lists the exercises that are due. Those you are about to forget come first; topics are mixed.
 
+When there is more than 10 minutes of work, you can choose below the button how long to study: 10, 20, 40 or 60 minutes a day, or everything at once. Engram remembers the choice; it starts at 20 minutes. The rest waits until tomorrow, and after finishing a portion you can take another.
+
+After a break, Engram tells you when you will catch up with the portion you chose, and warns you if it is too small. While the backlog does not fit into a portion, reviews start with what you remember best and new exercises wait.
+
+One missed day a week does not break your streak if you study the day after.
+
 - Engram checks exercises with a right answer (choice, typing, ordering…) itself. Before checking, say how sure you are: a lucky guess comes back sooner.
 - You rate flashcards, pictures and explanations yourself: Forgot, Hard, Recalled or Easy. Each button shows when the exercise comes back.
 - What you forget comes back in the same session a few minutes later. A new exercise is asked once more too, even after a right answer, to make it stick.
@@ -149,7 +155,7 @@ Letter keys also work in non-Latin layouts. If you leave the editor without savi
 
 ## Theme and new exercises
 
-Settings let you pick a light or dark theme or follow the system. "New per day" there sets how many new exercises join the review, 20 by default.
+Settings let you pick a light or dark theme or follow the system. "New per day" there sets how many new exercises join the review, 20 by default. They join as long as they fit into the day's portion.
 
 ## Scale
 
