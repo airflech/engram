@@ -2,7 +2,7 @@ import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { sampleLibrary } from "../../fixtures/library";
 import type { Backend } from "../../lib/backend";
-import { createMemoryBackend } from "../../lib/memoryBackend";
+import { createMemoryBackend, type MemorySeed } from "../../lib/memoryBackend";
 import { renderApp } from "../../test/app";
 import { expectAccessible } from "../../test/axe";
 
@@ -59,6 +59,45 @@ describe("DeckScreen", () => {
     expect(
       screen.getByText("Ничего не нашлось. Измените запрос или снимите тег."),
     ).toBeInTheDocument();
+  });
+
+  it("searches the material, not how it is stored", async () => {
+    const { user } = renderApp({
+      seed: {
+        spaces: [{ id: 1, name: "S" }],
+        decks: [{ id: 1, spaceId: 1, parentId: null, name: "Слова", position: 0 }],
+        exercises: [
+          {
+            id: 1,
+            deckId: 1,
+            exercise: {
+              kind: "flashcard",
+              front: "передний",
+              back: "a true friend\nдруг",
+              reversible: false,
+            },
+            tags: [],
+          },
+          {
+            id: 2,
+            deckId: 1,
+            exercise: { kind: "true_false", statement: 'Он сказал "да"', answer: true },
+            tags: [],
+          },
+        ],
+      } satisfies MemorySeed,
+      route: { name: "deck", deckId: 1 },
+    });
+    const search = await screen.findByLabelText("Найти в теме");
+    const rows = () => screen.queryAllByRole("button", { name: /передний|сказал/ }).length;
+    await user.type(search, "front");
+    expect(rows()).toBe(0);
+    await user.clear(search);
+    await user.type(search, "true");
+    expect(rows()).toBe(1);
+    await user.clear(search);
+    await user.type(search, '"да"');
+    expect(rows()).toBe(1);
   });
 
   it("opens the editor for an exercise, for a new one, and by the N key", async () => {

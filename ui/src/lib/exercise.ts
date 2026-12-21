@@ -18,6 +18,16 @@ export function previewText(content: Content): string {
   }
 }
 
+/** Every word of an exercise, for searching: no field names, pictures' file names or markup of JSON. */
+export function searchText(value: unknown): string {
+  if (typeof value === "string") return value.replace(/\(media:[^)]*\)/g, "");
+  if (Array.isArray(value)) return value.map(searchText).join("\n");
+  if (value === null || typeof value !== "object") return "";
+  return Object.entries(value)
+    .flatMap(([key, x]) => (key === "kind" || key === "image" ? [] : [searchText(x)]))
+    .join("\n");
+}
+
 export interface KindInfo {
   kind: ExerciseKind;
   label: string;
