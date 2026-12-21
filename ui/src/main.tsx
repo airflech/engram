@@ -8,6 +8,7 @@ import { sampleLibrary } from "./fixtures/library";
 import { api } from "./lib/api";
 import { createMemoryBackend } from "./lib/memoryBackend";
 import { defaultUpdater } from "./lib/updates";
+import { defaultZoomer } from "./lib/zoom";
 import { sampleLibraryEn } from "./fixtures/library.en";
 import { LOCALES, preferredLocale } from "./i18n";
 
@@ -26,8 +27,17 @@ const backend = desktop
   ? api
   : createMemoryBackend((locale ?? preferredLocale()) === "en" ? sampleLibraryEn : sampleLibrary);
 
+const updater = defaultUpdater();
+const zoomer = defaultZoomer();
+
 createRoot(root).render(
   <StrictMode>
-    <App backend={backend} demo={!desktop} updater={defaultUpdater()} {...(locale && { locale })} />
+    <App
+      backend={backend}
+      demo={!desktop}
+      updater={updater}
+      zoomer={zoomer}
+      {...(locale && { locale })}
+    />
   </StrictMode>,
 );

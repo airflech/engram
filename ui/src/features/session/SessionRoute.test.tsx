@@ -106,7 +106,8 @@ describe("Session", () => {
       "wrong",
       "missed",
     ]);
-    expect(screen.getByText("1 из 3")).toBeInTheDocument();
+    expect(screen.getByText("1 из 2")).toBeInTheDocument();
+    expect(screen.getByText("ещё 1 на повтор")).toBeInTheDocument();
     await user.keyboard("{Enter}");
 
     expect(
@@ -124,7 +125,7 @@ describe("Session", () => {
     expect(await screen.findByRole("status")).toHaveTextContent("Верно");
     await user.click(screen.getByRole("button", { name: /Дальше/ }));
 
-    expect(await screen.findByText("3 из 3")).toBeInTheDocument();
+    expect(await screen.findByText("Повтор, осталось 1")).toBeInTheDocument();
     expect(screen.getByText("Какие металлы щелочные?")).toBeInTheDocument();
     await user.keyboard("{Escape}");
     expect(await screen.findByRole("heading", { name: "На сегодня всё" })).toBeInTheDocument();
@@ -186,7 +187,7 @@ describe("Session", () => {
     await user.click(screen.getByRole("button", { name: /С трудом/ }));
 
     // "С трудом" brings it back within minutes.
-    expect(await screen.findByText("3 из 3")).toBeInTheDocument();
+    expect(await screen.findByText("Повтор, осталось 1")).toBeInTheDocument();
     expect(spy.mock.calls.map(([, a]) => (a.type === "self_rated" ? a.rating : a.type))).toEqual([
       "easy",
       "hard",

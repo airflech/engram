@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AnswerResult, QueueCard } from "../../lib/bindings";
 import {
+  counter,
   current,
   finished,
   itemsOf,
@@ -45,6 +46,23 @@ describe("session", () => {
     expect(s.cards).toHaveLength(4);
     expect(finished(s)).toBe(true);
     expect(record(s, result("good", 1), 1, now)).toBe(s);
+  });
+
+  it("keeps the total still and counts repeats apart", () => {
+    const back = result("good", 600);
+    let s = start([card(1), card(2)]);
+    expect(counter(s)).toEqual({ phase: "first", at: 1, total: 2, toRepeat: 0 });
+    s = record(s, back, 1, now);
+    expect(counter(s)).toEqual({ phase: "first", at: 1, total: 2, toRepeat: 1 });
+    s = next(s);
+    expect(counter(s)).toEqual({ phase: "first", at: 2, total: 2, toRepeat: 1 });
+    s = next(record(s, back, 1, now));
+    expect(counter(s)).toEqual({ phase: "repeat", left: 2 });
+    // Forgotten again: still two left, never more.
+    s = record(s, result("again", 60), 1, now);
+    expect(counter(s)).toEqual({ phase: "repeat", left: 2 });
+    s = next(record(next(s), result("good", 86_400), 1, now));
+    expect(counter(s)).toEqual({ phase: "repeat", left: 1 });
   });
 
   it("sums up the session", () => {
