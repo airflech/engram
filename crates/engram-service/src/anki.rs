@@ -86,9 +86,9 @@ fn fields(buf: &[u8], field: u64) -> Vec<&[u8]> {
     out
 }
 
-/// Picture names by zip entry number: JSON `{"0": "a.png"}` in old
+/// Zip entry numbers by picture name: JSON `{"0": "a.png"}` in old
 /// exports, protobuf `MediaEntries { repeated MediaEntry { string name = 1 } }` in new.
-fn media_names(raw: &[u8], compressed: bool) -> Result<Vec<String>, PackError> {
+fn media_names(raw: &[u8], compressed: bool) -> Result<HashMap<String, usize>, PackError> {
     if compressed {
         let buf = unzstd(raw, 64 * 1024 * 1024)?;
         return Ok(fields(&buf, 1)
@@ -99,16 +99,15 @@ fn media_names(raw: &[u8], compressed: bool) -> Result<Vec<String>, PackError> {
                     .map(|n| String::from_utf8_lossy(n).into_owned())
                     .unwrap_or_default()
             })
+            .enumerate()
+            .map(|(i, name)| (name, i))
             .collect());
     }
     let map: HashMap<String, String> = serde_json::from_slice(raw).unwrap_or_default();
-    let mut names = vec![String::new(); map.len()];
-    for (k, v) in map {
-        if let Some(slot) = k.parse::<usize>().ok().and_then(|i| names.get_mut(i)) {
-            *slot = v;
-        }
-    }
-    Ok(names)
+    Ok(map
+        .into_iter()
+        .filter_map(|(number, name)| Some((name, number.parse().ok()?)))
+        .collect())
 }
 
 fn decode_entities(s: &str) -> String {
@@ -300,8 +299,7 @@ impl<'a> Archive<'a> {
             return Err(bad("это не колода Anki: в архиве нет коллекции"));
         };
         if let Some(raw) = archive.entry("media", 64 * 1024 * 1024)? {
-            let names = media_names(&raw, archive.compressed)?;
-            archive.files = names.into_iter().enumerate().map(|(i, n)| (n, i)).collect();
+            archive.files = media_names(&raw, archive.compressed)?;
         }
         Ok((archive, db))
     }
@@ -688,5 +686,11 @@ mod tests {
         std::fs::remove_file(&path).unwrap();
         let f = read_anki(&apkg("collection.anki2", &db, b"{}", &[]), "Колода").unwrap();
         assert_eq!(crate::preview(&f).exercises, 3);
+    }
+
+    #[test]
+    fn pictures_are_found_by_their_number_even_with_gaps() {
+        let names = media_names(br#"{"7": "a.png", "2": "b.png"}"#, false).unwrap();
+        assert_eq!((names["a.png"], names["b.png"]), (7, 2));
     }
 }
