@@ -211,6 +211,9 @@ export const ru = {
         doneTitle: "Ошибки разобраны",
       },
     },
+    undo: "Отменить ответ",
+    undoLast: "Отменить последний ответ",
+    undoFailed: "Не удалось отменить ответ. Попробуйте ещё раз.",
     interrupted: "Повторение прервано",
     summary: (n: number, mins: number, firstTry: number, left: number) =>
       `${exercises(n)} за ${mins} ${plural(mins, "минуту", "минуты", "минут")}. С первого раза вспомнилось ${firstTry} из ${n}.` +
@@ -508,6 +511,14 @@ export const ru = {
     title: "Настройки",
     language: "Язык",
     languageNote: "Язык интерфейса. Ваши темы и упражнения не переводятся.",
+    theme: "Тема",
+    themes: { system: "Как в системе", light: "Светлая", dark: "Тёмная" },
+    newTitle: "Новые упражнения",
+    newNote:
+      "Сколько новых упражнений добавлять к повторению каждый день. При 0 будут только повторы. На повторение темы целиком это не влияет.",
+    newPerDay: "Новых в день",
+    newSaved: "Сохранено",
+    newFailed: "Не удалось сохранить",
     scale: "Масштаб",
     scaleAuto: "Авто",
     scaleNote:

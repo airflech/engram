@@ -417,6 +417,21 @@ mod handlers {
     }
 
     #[tauri::command]
+    pub fn new_per_day(state: State<'_>) -> Res<u32> {
+        with(&state, |a| Ok(a.new_per_day()?))
+    }
+
+    #[tauri::command]
+    pub fn set_new_per_day(state: State<'_>, count: u32) -> Res<()> {
+        with(&state, |a| Ok(a.set_new_per_day(count)?))
+    }
+
+    #[tauri::command]
+    pub fn undo_answer(state: State<'_>, id: ExerciseId) -> Res<()> {
+        with(&state, |a| Ok(a.undo_answer(id)?))
+    }
+
+    #[tauri::command]
     pub fn answer(
         state: State<'_>,
         id: ExerciseId,

@@ -3,6 +3,7 @@ import type { AnswerResult, QueueCard } from "../../lib/bindings";
 import {
   counter,
   current,
+  undo,
   finished,
   itemsOf,
   mixedOrder,
@@ -63,6 +64,21 @@ describe("session", () => {
     expect(counter(s)).toEqual({ phase: "repeat", left: 2 });
     s = next(record(next(s), result("good", 86_400), 1, now));
     expect(counter(s)).toEqual({ phase: "repeat", left: 1 });
+  });
+
+  it("takes answers back, with the repeat they queued", () => {
+    const fresh = start([card(1), card(2)]);
+    expect(undo(fresh)).toBe(fresh);
+    const first = next(record(fresh, result("again", 60), 1, now));
+    const second = next(record(first, result("good", 86_400), 1, now));
+    expect(current(second)?.exercise.id).toBe(1);
+    const back = undo(second);
+    expect(current(back)?.exercise.id).toBe(2);
+    expect(back.cards).toHaveLength(3);
+    const start2 = undo(back);
+    expect(start2).toEqual({ ...fresh, undone: 2 });
+    // Before moving on, the checked card itself is asked again.
+    expect(undo(record(fresh, result("again", 60), 1, now))).toEqual({ ...fresh, undone: 1 });
   });
 
   it("sums up the session", () => {

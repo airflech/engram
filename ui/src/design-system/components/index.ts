@@ -5,6 +5,7 @@ export { Checkbox, type CheckboxProps } from "./Checkbox";
 export { Choice, type ChoiceOption, type ChoiceProps } from "./Choice";
 export { Kbd } from "./Kbd";
 export { Matter, type MatterProps } from "./Matter";
+export { NumberForm, type NumberFormProps } from "./NumberForm";
 export { Menu, type MenuItem, type MenuProps } from "./Menu";
 export { Progress, type ProgressProps } from "./Progress";
 export { RadioList, type RadioListOption, type RadioListProps } from "./RadioList";

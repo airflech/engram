@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigation, type StudySource } from "../../app/navigation";
 import { Button, Progress } from "../../design-system/components";
 import { useBackend } from "../../lib/backend";
-import type { DeckId, ExerciseId, QueueCard } from "../../lib/bindings";
+import type { Answer, DeckId, ExerciseId, QueueCard } from "../../lib/bindings";
 import { previewText } from "../../lib/exercise";
+import { withMod } from "../../lib/keys";
 import { useShortcut } from "../../lib/useShortcut";
 import { useLibrary } from "../library/library";
 import { findDeck, pathOf } from "../library/tree";
@@ -16,6 +17,7 @@ import {
   record,
   start,
   summarize,
+  undo,
   type Session,
 } from "./session";
 import s from "./Session.module.css";
@@ -52,6 +54,8 @@ export function SessionRoute({ now, source }: { now: () => Date; source?: StudyS
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [backend, startedAt]);
 
+  const update = (f: (s: Session) => Session) =>
+    setLoad((l) => (l.status === "ready" ? { ...l, session: f(l.session) } : l));
   const leave = () => {
     void refresh();
     go(source?.type === "deck" ? { name: "deck", deckId: source.deckId } : { name: "today" });
@@ -62,6 +66,41 @@ export function SessionRoute({ now, source }: { now: () => Date; source?: StudyS
     if (!session?.answered.length) leave();
     else setEnded(true);
   };
+  // One answer or undo at a time, so an undo never lands on another answer.
+  const saving = useRef(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const answer = async (id: ExerciseId, given: Answer, ms: number) => {
+    if (saving.current) throw new Error("still saving");
+    saving.current = true;
+    try {
+      const result = await backend.answer(id, given, ms);
+      setProblem(null);
+      update((x) => record(x, result, ms, now()));
+      return result;
+    } finally {
+      saving.current = false;
+    }
+  };
+  const last = session?.answered.at(-1);
+  const takeBack = async () => {
+    if (!last || saving.current) return;
+    saving.current = true;
+    try {
+      await backend.undoAnswer(last.id);
+      setProblem(null);
+      setEnded(false);
+      update(undo);
+    } catch {
+      setProblem(t().session.undoFailed);
+    } finally {
+      saving.current = false;
+    }
+  };
+  useShortcut("z", () => void takeBack(), {
+    mod: true,
+    enabled: last !== undefined,
+    yieldToText: true,
+  });
   useShortcut("Escape", stop, { enabled: session !== null && !done });
 
   const crumb = (deckId: DeckId) => {
@@ -101,7 +140,16 @@ export function SessionRoute({ now, source }: { now: () => Date; source?: StudyS
       </Centered>
     );
   }
-  if (done) return <Summary session={session} title={words.doneTitle} onDone={leave} />;
+  if (done)
+    return (
+      <Summary
+        session={session}
+        title={words.doneTitle}
+        problem={problem}
+        onDone={leave}
+        onUndo={() => void takeBack()}
+      />
+    );
 
   const count = counter(session);
   const main =
@@ -111,9 +159,6 @@ export function SessionRoute({ now, source }: { now: () => Date; source?: StudyS
   const extra =
     count.phase === "first" && count.toRepeat > 0 ? t().session.toRepeat(count.toRepeat) : "";
   const card = current(session) as QueueCard;
-  const update = (f: (s: Session) => Session) =>
-    setLoad((l) => (l.status === "ready" ? { ...l, session: f(l.session) } : l));
-
   return (
     <div className={s.screen}>
       <header className={s.bar}>
@@ -130,14 +175,28 @@ export function SessionRoute({ now, source }: { now: () => Date; source?: StudyS
           {main}
           {extra && <span className={s.countExtra}>{extra}</span>}
         </span>
+        <Button
+          variant="quiet"
+          className={s.undo}
+          shortcut={withMod("Z")}
+          disabled={!last}
+          onClick={() => void takeBack()}
+        >
+          {t().session.undo}
+        </Button>
       </header>
       <main className={s.stage}>
+        {problem && (
+          <p className={s.undoProblem} role="alert">
+            {problem}
+          </p>
+        )}
         <Card
-          key={session.position}
+          key={`${session.position}-${session.undone}`}
           card={card}
           crumb={crumb(card.exercise.deckId)}
           now={now}
-          onAnswered={(result, ms) => update((x) => record(x, result, ms, now()))}
+          onAnswer={(given, ms) => answer(card.exercise.id, given, ms)}
           onNext={() => update(next)}
         />
       </main>
@@ -156,11 +215,15 @@ function Centered({ children }: { children: React.ReactNode }) {
 function Summary({
   session,
   title,
+  problem,
   onDone,
+  onUndo,
 }: {
   session: Session;
   title: string;
+  problem: string | null;
   onDone: () => void;
+  onUndo: () => void;
 }) {
   const sum = summarize(session.answered);
   const answeredIds = new Set(session.answered.map((a) => a.id));
@@ -186,9 +249,19 @@ function Summary({
           </ul>
         </section>
       )}
-      <Button autoFocus onClick={onDone}>
-        {t().common.done}
-      </Button>
+      {problem && (
+        <p className={s.undoProblem} role="alert">
+          {problem}
+        </p>
+      )}
+      <div className={s.doneActions}>
+        <Button autoFocus onClick={onDone}>
+          {t().common.done}
+        </Button>
+        <Button variant="quiet" shortcut={withMod("Z")} onClick={onUndo}>
+          {t().session.undoLast}
+        </Button>
+      </div>
     </Centered>
   );
 }

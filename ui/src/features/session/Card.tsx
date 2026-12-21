@@ -10,6 +10,7 @@ import {
 } from "../../design-system/components";
 import { useBackend } from "../../lib/backend";
 import type {
+  Answer,
   AnswerResult,
   Confidence,
   Content,
@@ -74,12 +75,13 @@ export interface CardProps {
   /** Path to the topic, e.g. "Биохимия › Цикл Кребса". */
   crumb: string;
   now: () => Date;
-  onAnswered: (result: AnswerResult, durationMs: number) => void;
+  /** Save an answer; rejects if it was not saved. */
+  onAnswer: (answer: Answer, durationMs: number) => Promise<AnswerResult>;
   onNext: () => void;
 }
 
 /** One exercise of a session: ask, check or reveal, then the result. */
-export function Card({ card, crumb, now, onAnswered, onNext }: CardProps) {
+export function Card({ card, crumb, now, onAnswer, onNext }: CardProps) {
   const backend = useBackend();
   const mediaUrl = useMediaUrl();
   const { exercise: view } = card;
@@ -186,12 +188,10 @@ export function Card({ card, crumb, now, onAnswered, onNext }: CardProps) {
     }
     setProblem(null);
     setPhase("busy");
-    const ms = elapsed();
     try {
-      const res = await backend.answer(view.id, { type: "response", response: r, confidence }, ms);
+      const res = await onAnswer({ type: "response", response: r, confidence }, elapsed());
       setResult(res);
       setPhase("checked");
-      onAnswered(res, ms);
     } catch {
       setPhase("ask");
       setProblem(t().session.saveFailed);
@@ -207,10 +207,8 @@ export function Card({ card, crumb, now, onAnswered, onNext }: CardProps) {
   const rate = async (rating: Rating) => {
     if (phase !== "revealed") return;
     setPhase("busy");
-    const ms = elapsed();
     try {
-      const res = await backend.answer(view.id, { type: "self_rated", rating }, ms);
-      onAnswered(res, ms);
+      await onAnswer({ type: "self_rated", rating }, elapsed());
       onNext();
     } catch {
       setPhase("revealed");

@@ -5,7 +5,7 @@ use crate::{Result, Storage, StorageError, StoredExercise};
 use engram_core::{Confidence, DeckId, ExerciseId, Rating};
 use engram_scheduler::{MemoryState, Phase};
 use jiff::Timestamp;
-use rusqlite::{params, OptionalExtension, Row};
+use rusqlite::{params, Connection, OptionalExtension, Row};
 
 /// One answer, as kept in the history.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -71,6 +71,29 @@ fn deck_filter(decks: Option<&[DeckId]>) -> String {
     })
 }
 
+/// Insert or replace the memory state of an exercise.
+fn save_state(conn: &Connection, id: ExerciseId, state: &MemoryState) -> Result<()> {
+    conn.execute(
+        "INSERT INTO review_states (exercise_id, stability, difficulty, phase, due_at, last_review, scheduled_days, reps, lapses)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+         ON CONFLICT(exercise_id) DO UPDATE SET stability = excluded.stability, difficulty = excluded.difficulty,
+           phase = excluded.phase, due_at = excluded.due_at, last_review = excluded.last_review,
+           scheduled_days = excluded.scheduled_days, reps = excluded.reps, lapses = excluded.lapses",
+        params![
+            id.0,
+            state.stability,
+            state.difficulty,
+            state.phase.id(),
+            state.due.as_second(),
+            state.last_review.as_second(),
+            state.scheduled_days,
+            state.reps,
+            state.lapses
+        ],
+    )?;
+    Ok(())
+}
+
 impl Storage {
     pub fn memory_state(&self, id: ExerciseId) -> Result<Option<MemoryState>> {
         Ok(self
@@ -99,24 +122,7 @@ impl Storage {
         if !exists {
             return Err(StorageError::NotFound("exercise"));
         }
-        tx.execute(
-            "INSERT INTO review_states (exercise_id, stability, difficulty, phase, due_at, last_review, scheduled_days, reps, lapses)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
-             ON CONFLICT(exercise_id) DO UPDATE SET stability = excluded.stability, difficulty = excluded.difficulty,
-               phase = excluded.phase, due_at = excluded.due_at, last_review = excluded.last_review,
-               scheduled_days = excluded.scheduled_days, reps = excluded.reps, lapses = excluded.lapses",
-            params![
-                id.0,
-                state.stability,
-                state.difficulty,
-                state.phase.id(),
-                state.due.as_second(),
-                state.last_review.as_second(),
-                state.scheduled_days,
-                state.reps,
-                state.lapses
-            ],
-        )?;
+        save_state(&tx, id, state)?;
         tx.execute(
             "INSERT INTO review_logs (exercise_id, reviewed_at, rating, confidence, duration_ms) VALUES (?1, ?2, ?3, ?4, ?5)",
             params![
@@ -127,6 +133,30 @@ impl Storage {
                 record.duration_ms
             ],
         )?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Take back the latest answer to an exercise: drop it from the history
+    /// and put back the state from before it, `None` if it was new.
+    pub fn undo_review(&mut self, id: ExerciseId, previous: Option<&MemoryState>) -> Result<()> {
+        let tx = self.conn.savepoint()?;
+        let removed = tx.execute(
+            "DELETE FROM review_logs WHERE id = (SELECT max(id) FROM review_logs WHERE exercise_id = ?1)",
+            params![id.0],
+        )?;
+        if removed == 0 {
+            return Err(StorageError::NotFound("review"));
+        }
+        match previous {
+            Some(state) => save_state(&tx, id, state)?,
+            None => {
+                tx.execute(
+                    "DELETE FROM review_states WHERE exercise_id = ?1",
+                    params![id.0],
+                )?;
+            }
+        }
         tx.commit()?;
         Ok(())
     }
@@ -479,6 +509,32 @@ mod tests {
             1,
             "a repeat review does not count as new"
         );
+    }
+
+    #[test]
+    fn undo_puts_back_the_state_and_the_history() {
+        let (mut s, _, deck) = storage_with_deck();
+        let id = s.add_exercise(deck, &card(1), &[]).unwrap();
+        assert!(matches!(
+            s.undo_review(id, None),
+            Err(StorageError::NotFound(_))
+        ));
+        s.record_review(id, &state(t0()), &record(t0(), Rating::Good))
+            .unwrap();
+        let first = s.memory_state(id).unwrap().unwrap();
+        let later = t0() + jiff::SignedDuration::from_hours(48);
+        s.record_review(id, &state(later), &record(later, Rating::Again))
+            .unwrap();
+
+        s.undo_review(id, Some(&first)).unwrap();
+        assert_eq!(s.memory_state(id).unwrap(), Some(first));
+        let history = s.review_history(id).unwrap();
+        assert_eq!(history.len(), 1);
+        assert_eq!(history[0].rating, Rating::Good);
+
+        s.undo_review(id, None).unwrap();
+        assert_eq!(s.memory_state(id).unwrap(), None);
+        assert_eq!(s.new_seen_since(t0()).unwrap(), 0, "it is new again");
     }
 
     #[test]

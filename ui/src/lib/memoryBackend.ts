@@ -105,7 +105,7 @@ export interface MemoryOptions {
 
 export function createMemoryBackend(
   seed: MemorySeed = {},
-  { newPerDay = 20, now = () => new Date() }: MemoryOptions = {},
+  { newPerDay: initialNew = 20, now = () => new Date() }: MemoryOptions = {},
 ): Backend {
   const spaces: Space[] = structuredClone(seed.spaces ?? []);
   const decks: Deck[] = structuredClone(seed.decks ?? []);
@@ -125,6 +125,8 @@ export function createMemoryBackend(
 
   let pending: ReadPack | null = null;
   let daily = 20;
+  let newPerDay = initialNew;
+  const undoable: ExerciseId[] = [];
   const log: LogEntry[] = (seed.log ?? []).map((l) => ({
     exerciseId: l.exerciseId,
     at: new Date(l.at),
@@ -217,6 +219,7 @@ export function createMemoryBackend(
     log: LogEntry[];
     media: [string, string][];
     daily: number;
+    newPerDay: number;
   };
   const backups: { backup: Backup; snapshot: Snapshot }[] = [];
   const takeBackup = (): Backup => {
@@ -232,6 +235,7 @@ export function createMemoryBackend(
       log,
       media: [...media],
       daily,
+      newPerDay,
     });
     const backup = {
       name,
@@ -259,6 +263,8 @@ export function createMemoryBackend(
         media.clear();
         for (const [k, v] of snap.media) media.set(k, v);
         daily = snap.daily;
+        newPerDay = snap.newPerDay;
+        undoable.length = 0;
         return null;
       }),
     todaySummary: () =>
@@ -321,6 +327,21 @@ export function createMemoryBackend(
         daily = Math.min(1000, Math.max(0, Math.round(goal)));
         return null;
       }),
+    newPerDay: () => run(() => newPerDay),
+    setNewPerDay: (count) =>
+      run(() => {
+        newPerDay = Math.min(1000, Math.max(0, Math.round(count)));
+        return null;
+      }),
+    undoAnswer: (id) =>
+      run(() => {
+        const at = log.findLastIndex((l) => l.exerciseId === id);
+        if (undoable.at(-1) !== id || at < 0) fail("not_found", "answer not found");
+        undoable.pop();
+        log.splice(at, 1);
+        stored(id).reviewed = log.some((l) => l.exerciseId === id);
+        return null;
+      }),
     answer: (id, answer) =>
       run(() => {
         const e = stored(id);
@@ -334,6 +355,7 @@ export function createMemoryBackend(
               ? answer.rating
               : "good";
         e.reviewed = true;
+        undoable.push(id);
         log.push({ exerciseId: id, at: now(), rating, durationMs: 20_000 });
         return {
           outcome,

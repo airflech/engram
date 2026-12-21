@@ -39,7 +39,11 @@ pub enum ServiceError {
 
 pub type Result<T> = std::result::Result<T, ServiceError>;
 
-/// Learner settings that shape the daily queue.
+const NEW_PER_DAY_KEY: &str = "new_per_day";
+/// Most new exercises a learner can ask for in a day.
+pub const MAX_NEW_PER_DAY: u32 = 1000;
+
+/// Defaults that shape the daily queue; the learner can change `new_per_day`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -92,6 +96,8 @@ pub struct Engram<S: Scheduler = Fsrs> {
     storage: Storage,
     scheduler: S,
     settings: StudySettings,
+    /// Answers since the start with the memory state before each, for undo.
+    answered: Vec<(ExerciseId, Option<MemoryState>)>,
 }
 
 impl<S: Scheduler> std::fmt::Debug for Engram<S> {
@@ -114,6 +120,7 @@ impl<S: Scheduler> Engram<S> {
             storage,
             scheduler,
             settings,
+            answered: Vec::new(),
         }
     }
 
@@ -129,11 +136,27 @@ impl<S: Scheduler> Engram<S> {
         self.settings
     }
 
+    /// New exercises introduced per day; the default until the learner sets it.
+    pub fn new_per_day(&self) -> Result<u32> {
+        Ok(self
+            .storage
+            .setting(NEW_PER_DAY_KEY)?
+            .unwrap_or(self.settings.new_per_day))
+    }
+
+    /// Set how many new exercises come up a day; 0 leaves only reviews.
+    /// Capped at [`MAX_NEW_PER_DAY`].
+    pub fn set_new_per_day(&self, count: u32) -> Result<()> {
+        Ok(self
+            .storage
+            .set_setting(NEW_PER_DAY_KEY, &count.min(MAX_NEW_PER_DAY))?)
+    }
+
     /// Start of the learner's day in UTC. Day boundaries follow the
     /// caller's clock; the shell passes local midnight.
     fn new_budget(&self, day_start: Timestamp) -> Result<u32> {
         let seen = self.storage.new_seen_since(day_start)?;
-        Ok(self.settings.new_per_day.saturating_sub(seen))
+        Ok(self.new_per_day()?.saturating_sub(seen))
     }
 
     /// Today's queue: due reviews, weakest memory first, then today's new
@@ -198,11 +221,26 @@ impl<S: Scheduler> Engram<S> {
                 duration_ms,
             },
         )?;
+        self.answered.push((id, previous));
         Ok(AnswerResult {
             outcome,
             rating,
             next_due,
         })
+    }
+
+    /// Take back the last answer, which must be to `id`: the exercise is
+    /// scheduled as before it and the statistics forget it. Can be repeated
+    /// for earlier answers, up to the start of the app.
+    pub fn undo_answer(&mut self, id: ExerciseId) -> Result<()> {
+        match self.answered.last() {
+            Some((last, previous)) if *last == id => {
+                self.storage.undo_review(id, previous.as_ref())?;
+                self.answered.pop();
+                Ok(())
+            }
+            _ => Err(StorageError::NotFound("answer").into()),
+        }
     }
 
     /// When each rating button would schedule the exercise next.
@@ -294,6 +332,42 @@ mod tests {
         assert_eq!(history.len(), 1);
         assert_eq!(history[0].confidence, Some(Confidence::Sure));
         assert_eq!(history[0].duration_ms, 3000);
+    }
+
+    #[test]
+    fn answers_can_be_taken_back_last_first() {
+        let (mut app, a, _) = app();
+        let x = app.storage_mut().add_exercise(a, &card(1), &[]).unwrap();
+        let y = app.storage_mut().add_exercise(a, &card(2), &[]).unwrap();
+        let rate = |rating| Answer::SelfRated { rating };
+        app.answer(x, &rate(Rating::Good), 1000, t0()).unwrap();
+        let before = app.storage().memory_state(x).unwrap();
+        app.answer(x, &rate(Rating::Again), 1000, t0()).unwrap();
+        app.answer(y, &rate(Rating::Easy), 1000, t0()).unwrap();
+
+        assert!(app.undo_answer(x).is_err(), "y was answered after x");
+        app.undo_answer(y).unwrap();
+        assert_eq!(app.storage().memory_state(y).unwrap(), None);
+        app.undo_answer(x).unwrap();
+        assert_eq!(app.storage().memory_state(x).unwrap(), before);
+        app.undo_answer(x).unwrap();
+        assert_eq!(app.today_queue(t0(), day_start()).unwrap().len(), 2);
+        assert!(app.undo_answer(x).is_err(), "nothing left to take back");
+    }
+
+    #[test]
+    fn the_learner_sets_how_much_new_material_comes_a_day() {
+        let (mut app, a, _) = app();
+        for n in 0..5 {
+            app.storage_mut().add_exercise(a, &card(n), &[]).unwrap();
+        }
+        assert_eq!(app.new_per_day().unwrap(), 20);
+        app.set_new_per_day(3).unwrap();
+        assert_eq!(app.today_queue(t0(), day_start()).unwrap().len(), 3);
+        app.set_new_per_day(0).unwrap();
+        assert_eq!(app.today_queue(t0(), day_start()).unwrap().len(), 0);
+        app.set_new_per_day(9999).unwrap();
+        assert_eq!(app.new_per_day().unwrap(), MAX_NEW_PER_DAY);
     }
 
     #[test]

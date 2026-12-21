@@ -359,4 +359,60 @@ describe("Session", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "Вернуться" }).at(-1) as HTMLElement);
     await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
   });
+
+  const cards = () =>
+    seedOf(
+      { kind: "flashcard", front: "Fe", back: "железо", reversible: false },
+      { kind: "type_in", prompt: "Символ натрия?", answers: ["Na"] },
+    );
+
+  it("takes back a wrong press and asks the card again", async () => {
+    const { user, backend } = await begin(cards());
+    expect(screen.getByRole("button", { name: /^Отменить ответ/ })).toBeDisabled();
+    await user.keyboard(" ");
+    await user.keyboard("1");
+    expect(await screen.findByText("Символ натрия?")).toBeInTheDocument();
+    expect(screen.getByText("ещё 1 на повтор")).toBeInTheDocument();
+
+    // The empty answer field has the focus; there is no text for Ctrl+Z to undo.
+    await user.keyboard("{Control>}z{/Control}");
+    expect(await screen.findByText("Fe")).toBeInTheDocument();
+    expect(screen.getByText("1 из 2")).toBeInTheDocument();
+    expect(screen.queryByText("ещё 1 на повтор")).not.toBeInTheDocument();
+    expect((await backend.stats(NOW())).goal.done).toBe(0);
+
+    await user.keyboard(" ");
+    await user.keyboard("4");
+    const field = await screen.findByLabelText("Ваш ответ");
+    // With text in the field Ctrl+Z is about the text.
+    await user.type(field, "Na");
+    await user.keyboard("{Control>}z{/Control}");
+    expect(screen.getByText("Символ натрия?")).toBeInTheDocument();
+  });
+
+  it("takes back the last answer from the summary", async () => {
+    const { user } = await begin(cards());
+    await user.keyboard(" ");
+    await user.keyboard("4");
+    await user.type(await screen.findByLabelText("Ваш ответ"), "Na{Enter}");
+    await user.click(await screen.findByRole("button", { name: /Дальше/ }));
+    await screen.findByRole("heading", { name: "На сегодня всё" });
+    await user.click(screen.getByRole("button", { name: /^Отменить последний ответ/ }));
+    expect(await screen.findByLabelText("Ваш ответ")).toHaveValue("");
+    expect(screen.getByText("2 из 2")).toBeInTheDocument();
+  });
+
+  it("says so when an answer cannot be taken back", async () => {
+    const backend: Backend = {
+      ...createMemoryBackend(cards(), { now: NOW }),
+      undoAnswer: () => Promise.reject(new Error("no")),
+    };
+    const { user } = await begin(cards(), backend);
+    await user.keyboard(" ");
+    await user.keyboard("4");
+    await screen.findByText("Символ натрия?");
+    await user.click(screen.getByRole("button", { name: /^Отменить ответ/ }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Не удалось отменить ответ");
+    expect(screen.getByText("Символ натрия?")).toBeInTheDocument();
+  });
 });

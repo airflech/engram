@@ -84,6 +84,9 @@ export const api = {
   stats: (now?: Date) => call<Stats>("stats", { dayStart: startOfDay(now) }),
   /** Answers a day to aim for; 0 turns the goal off. */
   setDailyGoal: (goal: number) => call<null>("set_daily_goal", { goal }),
+  /** New exercises a day in the review; 0 leaves only repeats. */
+  newPerDay: () => call<number>("new_per_day"),
+  setNewPerDay: (count: number) => call<null>("set_new_per_day", { count }),
   /** Copies of the library, newest first; one is made automatically each day. */
   listBackups: () => call<Backup[]>("list_backups"),
   createBackup: () => call<Backup>("create_backup"),
@@ -91,6 +94,8 @@ export const api = {
   restoreBackup: (name: string) => call<null>("restore_backup", { name }),
   answer: (id: ExerciseId, answer: Answer, durationMs: number) =>
     call<AnswerResult>("answer", { id, answer, durationMs: Math.max(0, Math.round(durationMs)) }),
+  /** Take back the last answer, which must be to this exercise. */
+  undoAnswer: (id: ExerciseId) => call<null>("undo_answer", { id }),
   previewIntervals: (id: ExerciseId) => call<IntervalPreview[]>("preview_intervals", { id }),
 
   createSpace: (name: string) => call<SpaceId>("create_space", { name }),

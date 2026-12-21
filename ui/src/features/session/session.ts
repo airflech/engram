@@ -26,12 +26,15 @@ export interface Session {
   cards: QueueCard[];
   position: number;
   answered: Answered[];
+  /** How many answers were taken back; tells showings of one card apart. */
+  undone: number;
 }
 
 export const start = (queue: readonly QueueCard[]): Session => ({
   cards: [...queue],
   position: 0,
   answered: [],
+  undone: 0,
 });
 
 export const current = (s: Session): QueueCard | undefined => s.cards[s.position];
@@ -46,8 +49,8 @@ export function record(s: Session, result: AnswerResult, durationMs: number, now
   const again =
     new Date(result.nextDue).getTime() - now.getTime() < AGAIN_WITHIN_MS && showings < MAX_SHOWINGS;
   return {
+    ...s,
     cards: again ? [...s.cards, card] : s.cards,
-    position: s.position,
     answered: [
       ...s.answered,
       { id, rating: result.rating, outcome: result.outcome, durationMs, again },
@@ -56,6 +59,19 @@ export function record(s: Session, result: AnswerResult, durationMs: number, now
 }
 
 export const next = (s: Session): Session => ({ ...s, position: s.position + 1 });
+
+/** Take back the last answer: its card is asked again, and its repeat leaves the queue. */
+export function undo(s: Session): Session {
+  const last = s.answered.at(-1);
+  if (!last) return s;
+  return {
+    cards: last.again ? s.cards.slice(0, -1) : s.cards,
+    // Cards are answered in order, one answer each.
+    position: s.answered.length - 1,
+    answered: s.answered.slice(0, -1),
+    undone: s.undone + 1,
+  };
+}
 
 export type Counter =
   /** Going through the exercises: the total stays put, repeats are counted apart. */
