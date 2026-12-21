@@ -205,7 +205,13 @@ impl Issues {
     fn unique<'a>(&mut self, path: &str, values: impl IntoIterator<Item = &'a str>) {
         let mut seen = HashSet::new();
         for (i, v) in values.into_iter().enumerate() {
-            if !seen.insert(crate::normalize(v)) {
+            // By eye: `x > 5` and `x < 5` differ, though a typed answer may drop signs.
+            let shown = v
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ")
+                .to_lowercase();
+            if !seen.insert(shown) {
                 self.push(format!("{path}[{i}]"), format!("повторяется «{v}»"));
             }
         }
@@ -485,6 +491,27 @@ mod tests {
                 "pairs[1].right: не должно быть пустым",
                 "pairs.left[1]: повторяется «a»"
             ]
+        );
+    }
+
+    #[test]
+    fn answers_that_differ_by_a_sign_are_not_repeats() {
+        for items in [
+            json!(["x > 5", "x < 5"]),
+            json!(["5", "-5"]),
+            json!(["C", "C++", "C#"]),
+            json!(["+", "-"]),
+            json!(["e", "é", "è"]),
+            json!(["все", "всё"]),
+        ] {
+            assert_eq!(
+                issues(json!({"kind":"ordering","prompt":"p","items":items})),
+                [""; 0]
+            );
+        }
+        assert_eq!(
+            issues(json!({"kind":"ordering","prompt":"p","items":["a  b"," A b "]})),
+            ["items[1]: повторяется « A b »"]
         );
     }
 
