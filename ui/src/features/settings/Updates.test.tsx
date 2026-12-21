@@ -24,11 +24,11 @@ const renderWith = (updater: Updater) => {
 };
 
 describe("Updates", () => {
-  it("tells about a new version on start and installs it from settings", async () => {
+  it("tells about a new version on start and shows what is new in settings", async () => {
     const updater = fake();
     const user = renderWith(updater);
     expect(await screen.findByText(/Вышла версия 0\.2\.0/)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Обновить" }));
+    await user.click(screen.getByRole("button", { name: "Что нового" }));
     expect(
       await screen.findByText("Установлена версия 0.1.1.", { exact: false }),
     ).toBeInTheDocument();
@@ -54,7 +54,7 @@ describe("Updates", () => {
 
   it("reports a failed install and lets the learner retry", async () => {
     const user = renderWith(fake({ install: () => Promise.reject(new Error("network")) }));
-    await user.click(await screen.findByRole("button", { name: "Обновить" }));
+    await user.click(await screen.findByRole("button", { name: "Что нового" }));
     await user.click(await screen.findByRole("button", { name: "Установить и перезапустить" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Не удалось установить обновление");
     expect(screen.getByRole("button", { name: "Установить и перезапустить" })).toBeInTheDocument();

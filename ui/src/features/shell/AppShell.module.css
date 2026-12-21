@@ -122,15 +122,3 @@
 .main:focus {
   outline: none;
 }
-
-.noticeAction {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--color-ink);
-  font: inherit;
-  font-weight: 500;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
-}

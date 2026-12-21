@@ -10,8 +10,9 @@ import { AppShell } from "./features/shell/AppShell";
 import { SettingsScreen } from "./features/settings/SettingsScreen";
 import { StatsRoute } from "./features/stats/StatsRoute";
 import { TodayRoute } from "./features/today/TodayRoute";
+import { UpdateNotice } from "./features/updates/UpdateNotice";
 import { BackendProvider, useBackend, type Backend } from "./lib/backend";
-import { noUpdater, UpdatesProvider, useUpdates, type Updater } from "./lib/updates";
+import { noUpdater, UpdatesProvider, type Updater } from "./lib/updates";
 import { isKey } from "./lib/keys";
 import { ZoomProvider, type Zoomer } from "./lib/zoom";
 import { CommandPalette } from "./features/palette/CommandPalette";
@@ -65,8 +66,9 @@ function Shell({ demo, now }: { demo: boolean; now: () => Date }) {
   const { route, go } = useNavigation();
   const { state } = useLibrary();
   const backend = useBackend();
-  const updates = useUpdates();
   const [palette, setPalette] = useState(false);
+  // Settings show the update themselves; in the editor a restart would drop the draft.
+  const announce = !["settings", "new-exercise", "edit-exercise"].includes(route.name);
   const inSession = route.name === "session" && state.status === "ready";
   // ⌘K in a text area makes a cloze gap in the editor; everywhere else it opens the palette.
   useEffect(() => {
@@ -105,14 +107,9 @@ function Shell({ demo, now }: { demo: boolean; now: () => Date }) {
         page={JSON.stringify(route)}
         sidebar={<Sidebar />}
         {...(demo && { notice: t().app.demo })}
-        {...(updates.state.status === "available" &&
-          route.name !== "settings" && {
-            update: {
-              text: t().app.newVersion(updates.state.update.version),
-              action: t().app.update,
-              onAction: () => go({ name: "settings" }),
-            },
-          })}
+        {...(announce && {
+          banner: <UpdateNotice onDetails={() => go({ name: "settings" })} />,
+        })}
       >
         <Main now={now} />
       </AppShell>

@@ -53,6 +53,10 @@ export const en: Messages = {
     topicsNav: "Topics",
     newVersion: (v: string) => `Version ${v} is out`,
     update: "Update",
+    updateLead: "It takes about a minute; the app restarts by itself.",
+    updateRetry: "Try again",
+    whatsNew: "What’s new",
+    later: "Later",
   },
   retention: {
     strong: "holding strong",
@@ -529,7 +533,7 @@ export const en: Messages = {
     updates: "Updates",
     installed: (v: string) => `Version ${v} is installed. `,
     updatesNote:
-      "Engram checks for updates on start and installs them only with your consent. Every update is signed; the app accepts no other.",
+      "Engram checks for updates on start and every few hours, and installs them only with your consent. Every update is signed; the app accepts no other.",
     released: (v: string) => `Version ${v} is out`,
     downloading: "Downloading the update",
     downloadingText: "Downloading…",
