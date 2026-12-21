@@ -76,11 +76,18 @@ interface Updates {
   state: UpdateState;
   check: () => Promise<void>;
   install: () => Promise<void>;
+  /** The version put off until the next start; a newer one is announced again. */
+  postponed: string | null;
+  postpone: () => void;
 }
+
+/** How long an open app waits before it looks for a new version again. */
+export const RECHECK_MS = 4 * 60 * 60 * 1000;
+const TICK_MS = 15 * 60 * 1000;
 
 const UpdatesContext = createContext<Updates | null>(null);
 
-/** Checks once on start, quietly; the learner decides when to install. */
+/** Checks quietly on start and every few hours; the learner decides when to install. */
 export function UpdatesProvider({
   updater,
   checkOnStart = true,
@@ -92,6 +99,7 @@ export function UpdatesProvider({
 }) {
   const [version, setVersion] = useState<string | null>(null);
   const [state, setState] = useState<UpdateState>({ status: "idle" });
+  const [postponed, setPostponed] = useState<string | null>(null);
   const stateRef = useRef(state);
   useEffect(() => {
     stateRef.current = state;
@@ -122,16 +130,39 @@ export function UpdatesProvider({
   useEffect(() => {
     void updater.version().then(setVersion, () => setVersion(null));
     if (!checkOnStart) return;
-    // A failed check on start says nothing: the learner may simply be offline.
-    void updater.check().then(
-      (update) => update && setState({ status: "available", update }),
-      () => {},
-    );
+    let checkedAt = 0;
+    const quietCheck = () => {
+      const { status } = stateRef.current;
+      if (status === "installing" || status === "checking") return;
+      if (Date.now() - checkedAt < RECHECK_MS) return;
+      checkedAt = Date.now();
+      // A failed quiet check says nothing: the learner may simply be offline.
+      void updater.check().then(
+        (update) => {
+          if (update && stateRef.current.status !== "installing")
+            setState({ status: "available", update });
+        },
+        () => {},
+      );
+    };
+    quietCheck();
+    // Timers stop while a laptop sleeps, so coming back to the window counts too.
+    const timer = window.setInterval(quietCheck, TICK_MS);
+    window.addEventListener("focus", quietCheck);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", quietCheck);
+    };
   }, [updater, checkOnStart]);
 
+  const postpone = useCallback(() => {
+    const current = stateRef.current;
+    if ("update" in current && current.update) setPostponed(current.update.version);
+  }, []);
+
   const value = useMemo(
-    () => ({ version, state, check, install }),
-    [version, state, check, install],
+    () => ({ version, state, check, install, postponed, postpone }),
+    [version, state, check, install, postponed, postpone],
   );
   return <UpdatesContext value={value}>{children}</UpdatesContext>;
 }
