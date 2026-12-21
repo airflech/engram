@@ -134,6 +134,7 @@
 }
 
 .subtopicName {
+  overflow-wrap: anywhere;
   font-weight: 500;
 }
 
@@ -159,6 +160,8 @@
 }
 
 .tag {
+  max-width: 100%;
+  overflow-wrap: anywhere;
   border: 1px solid var(--color-rule);
   border-radius: var(--radius-pill);
   background: transparent;

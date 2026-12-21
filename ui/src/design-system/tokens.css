@@ -117,6 +117,8 @@ body {
   font-family: var(--font-ui);
   font-size: 100%;
   line-height: var(--leading-ui);
+  /* A word longer than its place, such as a link or a chemical name, wraps instead of widening the page. */
+  overflow-wrap: break-word;
   -webkit-font-smoothing: antialiased;
 }
 
