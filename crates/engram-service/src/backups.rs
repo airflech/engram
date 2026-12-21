@@ -83,6 +83,17 @@ pub fn list(dir: &Path) -> Result<Vec<Backup>> {
 
 /// Copy the library into `dir` and keep only the newest [`KEEP`] backups.
 pub fn create(storage: &Storage, dir: &Path, now: Timestamp) -> Result<Backup> {
+    create_beside(storage, dir, now, None)
+}
+
+/// [`create`] that never removes the backup named `spared`: the learner is
+/// about to restore it.
+pub fn create_beside(
+    storage: &Storage,
+    dir: &Path,
+    now: Timestamp,
+    spared: Option<&str>,
+) -> Result<Backup> {
     fs::create_dir_all(dir)?;
     let stamp = now.strftime(STAMP).to_string();
     let mut name = format!("{PREFIX}{stamp}{SUFFIX}");
@@ -93,7 +104,7 @@ pub fn create(storage: &Storage, dir: &Path, now: Timestamp) -> Result<Backup> {
     }
     let path = dir.join(&name);
     storage.copy_into(&path)?;
-    prune(dir, KEEP)?;
+    prune(dir, KEEP, &[Some(name.as_str()), spared])?;
     Ok(Backup {
         bytes: fs::metadata(&path)?.len(),
         created_at: created_at(&name).unwrap_or(now),
@@ -109,10 +120,12 @@ pub fn auto(storage: &Storage, dir: &Path, now: Timestamp) -> Result<Option<Back
     due.then(|| create(storage, dir, now)).transpose()
 }
 
-/// Remove all but the newest `keep` backups.
-pub fn prune(dir: &Path, keep: usize) -> Result<()> {
+/// Remove all but the newest `keep` backups and the `spared` ones.
+fn prune(dir: &Path, keep: usize, spared: &[Option<&str>]) -> Result<()> {
     for old in list(dir)?.into_iter().skip(keep) {
-        fs::remove_file(dir.join(old.name))?;
+        if !spared.contains(&Some(old.name.as_str())) {
+            fs::remove_file(dir.join(old.name))?;
+        }
     }
     Ok(())
 }
