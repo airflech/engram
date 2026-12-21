@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.4.0](https://github.com/airflech/engram/compare/v1.3.0...v1.4.0) (2026-12-21)
+
+
+### Features
+
+* подключение ИИ-программ к библиотеке по MCP ([#28](https://github.com/airflech/engram/issues/28)) ([3ae4474](https://github.com/airflech/engram/commit/3ae4474ec4cec27984117ffd6f91ac0c92f547cc))
+
+
+### Bug Fixes
+
+* импорт пакетов с кодом внутри упражнений ([#29](https://github.com/airflech/engram/issues/29)) ([0ee07a5](https://github.com/airflech/engram/commit/0ee07a5fd831761f7bebbd9dc21ec61e7d46d563))
+
 ## [1.3.0](https://github.com/airflech/engram/compare/v1.2.0...v1.3.0) (2026-12-21)
 
 
