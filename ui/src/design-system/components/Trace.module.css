@@ -1,9 +1,26 @@
 .trace {
-  height: 4px;
-  border-radius: 2px;
-  background:
-    linear-gradient(90deg, var(--color-ink) 0 var(--solid), transparent 0),
-    repeating-linear-gradient(90deg, var(--color-ink-trace) 0 6px, transparent 6px 10px);
+  position: relative;
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: radial-gradient(
+      circle at center,
+      var(--topic, var(--color-ink)) 3.6px,
+      transparent 4px
+    )
+    right center / 13px 8px repeat-x;
+}
+
+.trace::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--solid);
+  min-width: 8px;
+  border-radius: 4px;
+  background: var(--topic, var(--color-ink));
+  /* Keeps the first dot clear of the solid end. */
+  box-shadow: 5px 0 0 var(--color-paper);
 }
 
 /* High contrast: the marks carry data, so keep their own colours legible. */

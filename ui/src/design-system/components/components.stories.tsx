@@ -6,15 +6,18 @@ import {
   Checkbox,
   Choice,
   Dialog,
+  InkChoice,
   Matter,
   Menu,
   Occlusion,
+  Print,
   Progress,
   TextArea,
   TextField,
   TopicItem,
   Trace,
 } from ".";
+import { INKS, type Ink } from "../ink";
 
 const meta: Meta = {
   title: "Дизайн-система/Компоненты",
@@ -90,19 +93,40 @@ export const TracesByRetention: Story = {
 };
 
 export const TopicFade: Story = {
-  name: "Выцветание тем",
+  name: "Темы в боковой панели",
   render: () => (
     <ul style={{ width: 240, padding: 0, margin: 0, display: "grid", gap: 2 }}>
       {[
         ["Держится крепко", 0.95],
-        ["Начинает бледнеть", 0.7],
-        ["Бледнеет", 0.45],
+        ["Начинает забываться", 0.7],
+        ["Забывается", 0.45],
         ["Почти забыто", 0.1],
       ].map(([name, r]) => (
-        <TopicItem key={name} name={name as string} due={3} retention={r as number} />
+        <TopicItem key={name} name={name as string} due={3} retention={r as number} ink="green" />
       ))}
     </ul>
   ),
+};
+
+export const MemoryPrint: Story = {
+  name: "Отпечаток памяти",
+  render: () => (
+    <Print
+      label="Отпечаток памяти"
+      strokes={Array.from({ length: 60 }, (_, i) => ({
+        ink: INKS[Math.floor(i / 12)] as Ink,
+        retention: i % 7 === 0 ? null : i % 5 === 0 ? 0.4 : 1,
+      }))}
+    />
+  ),
+};
+
+export const TopicColour: Story = {
+  name: "Цвет темы",
+  render: function Render() {
+    const [ink, setInk] = useState<Ink>("green");
+    return <InkChoice label="Цвет темы" value={ink} onChange={setInk} />;
+  },
 };
 
 export const Material: Story = {

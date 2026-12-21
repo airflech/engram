@@ -1,5 +1,51 @@
 .today {
-  max-width: 880px;
+  max-width: 1240px;
+}
+
+/* The print is the page: work on the left, memory on the right. */
+.hero[data-print] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  align-items: center;
+  gap: clamp(24px, 4vw, 64px);
+}
+
+.print {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+}
+
+.lines {
+  max-height: min(66vh, 620px);
+}
+
+.caption {
+  justify-self: center;
+  max-width: 46ch;
+  min-height: 4.4em;
+  font-size: var(--text-sm);
+  text-align: center;
+  color: var(--color-muted);
+}
+
+.captionText {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  font: 500 var(--text-md) / 1.4 var(--font-matter);
+  color: var(--color-text);
+}
+
+@media (max-width: 960px) {
+  .hero[data-print] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .lines {
+    max-height: 46vh;
+  }
 }
 
 .date {
@@ -10,10 +56,10 @@
 .headline {
   margin-top: 10px;
   max-width: 24ch;
-  font-size: var(--text-2xl);
-  line-height: 1.15;
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  font-size: clamp(2.25rem, 4vw, 3.5rem);
+  line-height: 1.04;
+  font-weight: 700;
+  letter-spacing: -0.035em;
   text-wrap: balance;
 }
 
@@ -34,6 +80,7 @@
 }
 
 .fading {
+  max-width: 920px;
   margin-top: 56px;
 }
 
@@ -118,9 +165,10 @@
 .streak {
   grid-column: 2;
   grid-row: 1 / span 2;
-  font-family: var(--font-matter);
   font-size: var(--text-lg);
-  color: var(--color-ink);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--color-text);
 }
 
 .mistakes {

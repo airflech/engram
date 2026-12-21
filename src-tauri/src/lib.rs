@@ -92,6 +92,7 @@ pub fn run() {
             commands::delete_space,
             commands::create_deck,
             commands::rename_deck,
+            commands::set_deck_ink,
             commands::move_deck,
             commands::delete_deck,
             commands::list_exercises,

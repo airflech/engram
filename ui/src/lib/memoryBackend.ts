@@ -1,5 +1,8 @@
 import { ApiError } from "./api";
 import type { Backend } from "./backend";
+import { INKS } from "../design-system/ink";
+import { average, WHOLE } from "../design-system/print";
+import { previewText } from "./exercise";
 import { grade, ratingFor } from "./grade";
 import { goalOf, mistakes, statsOf, type LogEntry } from "./memoryStats";
 import { previewOf, readCsvText, readPackText, type ReadDeck, type ReadPack } from "./memoryPacks";
@@ -13,6 +16,7 @@ import type {
   Exercise,
   ExerciseId,
   ExerciseView,
+  Ink,
   Issue,
   MediaInfo,
   QueueCard,
@@ -53,6 +57,8 @@ interface Deck {
   parentId: DeckId | null;
   name: string;
   position: number;
+  /** Chosen colour; otherwise it follows from the id, as in the core. */
+  ink?: Ink;
 }
 interface Stored {
   id: ExerciseId;
@@ -61,12 +67,14 @@ interface Stored {
   tags: string[];
   createdAt: string;
   reviewed: boolean;
+  /** Days the memory holds after the last answer; by default the interval of its rating. */
+  stability?: number;
 }
 
 export interface MemorySeed {
   spaces?: Space[];
   decks?: Deck[];
-  exercises?: Omit<Stored, "reviewed" | "createdAt">[];
+  exercises?: (Omit<Stored, "reviewed" | "createdAt"> & { createdAt?: string })[];
   /** Pictures by name, as URLs the page can load. */
   media?: Record<string, string>;
   /** Answers given before, oldest first. */
@@ -118,7 +126,8 @@ function cleanTags(tags: string[]): string[] {
 /**
  * A backend that keeps everything in memory. Used in the browser during UI
  * development, in Storybook and in tests. It follows the core's rules for
- * names and trees; scheduling is simplified: every unreviewed exercise is due.
+ * names and trees; scheduling is simplified: every unreviewed exercise is due,
+ * and so is one with a stability of its own once it slips below 90%.
  */
 export interface MemoryOptions {
   newPerDay?: number;
@@ -133,8 +142,8 @@ export function createMemoryBackend(
   const spaces: Space[] = structuredClone(seed.spaces ?? []);
   const decks: Deck[] = structuredClone(seed.decks ?? []);
   const exercises: Stored[] = (seed.exercises ?? []).map((e) => ({
-    ...structuredClone(e),
     createdAt: new Date(2026, 11, 1).toISOString(),
+    ...structuredClone(e),
     reviewed: false,
   }));
   const media = new Map(Object.entries(seed.media ?? {}));
@@ -150,7 +159,7 @@ export function createMemoryBackend(
   let ai: AiSetup | null = null;
   let daily = 20;
   let newPerDay = initialNew;
-  const undoable: ExerciseId[] = [];
+  const undoable: { id: ExerciseId; stability: number | undefined }[] = [];
   const log: LogEntry[] = (seed.log ?? []).map((l) => ({
     exerciseId: l.exerciseId,
     at: new Date(l.at),
@@ -169,7 +178,18 @@ export function createMemoryBackend(
   const lastAnswer = (id: ExerciseId) => log.findLast((l) => l.exerciseId === id);
   const dueAt = (id: ExerciseId) => {
     const l = lastAnswer(id);
-    return l ? new Date(l.at.getTime() + SECONDS[l.rating] * 1000) : null;
+    if (!l) return null;
+    const own = exercises.find((e) => e.id === id)?.stability;
+    return new Date(l.at.getTime() + (own ? own * 86_400 : SECONDS[l.rating]) * 1000);
+  };
+  /** The forgetting curve of FSRS: 90% when as much time has passed as the memory holds. */
+  const recallOf = (e: Stored): number | null => {
+    const last = e.reviewed ? lastAnswer(e.id) : undefined;
+    const due = dueAt(e.id);
+    if (!last || !due) return null;
+    const held = Math.max(1, due.getTime() - last.at.getTime());
+    const passed = Math.max(0, now().getTime() - last.at.getTime());
+    return (1 + ((19 / 81) * passed) / held) ** -0.5;
   };
   const card = (e: Stored): QueueCard => ({
     exercise: view(e),
@@ -221,10 +241,12 @@ export function createMemoryBackend(
     createdAt: e.createdAt,
   });
   const queue = (): QueueCard[] =>
-    exercises
-      .filter((e) => !e.reviewed)
-      .slice(0, newPerDay)
-      .map((e) => ({ exercise: view(e), retrievability: null }));
+    [
+      ...exercises
+        .filter((e) => e.stability !== undefined && (recallOf(e) ?? 1) < WHOLE)
+        .sort((a, b) => (recallOf(a) ?? 1) - (recallOf(b) ?? 1)),
+      ...exercises.filter((e) => !e.reviewed).slice(0, newPerDay),
+    ].map((e) => ({ exercise: view(e), retrievability: recallOf(e) }));
 
   /** Decks in sidebar order: parents first, siblings by position. */
   const ordered = (spaceId: SpaceId): { deck: Deck; depth: number }[] => {
@@ -234,6 +256,14 @@ export function createMemoryBackend(
         .sort((a, b) => a.position - b.position)
         .flatMap((d) => [{ deck: d, depth }, ...walk(d.id, depth + 1)]);
     return walk(null, 0);
+  };
+
+  const spacesInOrder = () =>
+    [...spaces].sort((a, b) => key(a.name).localeCompare(key(b.name), "ru"));
+  const inkOf = (d: Deck): Ink => d.ink ?? (INKS[(d.id - 1) % INKS.length] as Ink);
+  const pathTo = (id: DeckId): string[] => {
+    const d = deck(id);
+    return [...(d.parentId === null ? [] : pathTo(d.parentId)), d.name];
   };
 
   type Snapshot = {
@@ -296,26 +326,59 @@ export function createMemoryBackend(
         const due = queue();
         return {
           dueCount: due.length,
-          newCount: due.length,
+          newCount: due.filter((c) => c.retrievability === null).length,
           minutes: Math.ceil((due.length * 25) / 60),
-          fading: [],
+          fading: due
+            .flatMap(({ exercise: e, retrievability: r }) =>
+              r !== null && r < 0.7
+                ? [
+                    {
+                      exerciseId: e.id,
+                      deckId: e.deckId,
+                      prompt: previewText(e.exercise),
+                      path: pathTo(e.deckId),
+                      retention: r,
+                      overdueDays: Math.max(
+                        0,
+                        Math.floor((now().getTime() - (dueAt(e.id)?.getTime() ?? 0)) / 86_400_000),
+                      ),
+                    },
+                  ]
+                : [],
+            )
+            .slice(0, 5),
+          print: spacesInOrder().flatMap((s) =>
+            ordered(s.id).flatMap(({ deck: d }) =>
+              exercises
+                .filter((e) => e.deckId === d.id)
+                .map((e) => ({
+                  exerciseId: e.id,
+                  deckId: d.id,
+                  retention: recallOf(e),
+                  createdAt: e.createdAt,
+                })),
+            ),
+          ),
           goal: goalOf(log, dayStart(), daily),
           mistakes: mistakes(log, dayStart()).length,
-          spaces: [...spaces]
-            .sort((a, b) => key(a.name).localeCompare(key(b.name), "ru"))
-            .map((s) => ({
-              id: s.id,
-              name: s.name,
-              decks: ordered(s.id).map(({ deck: d, depth }): DeckSummary => ({
-                id: d.id,
-                parentId: d.parentId,
-                name: d.name,
-                depth,
-                due: due.filter((c) => c.exercise.deckId === d.id).length,
-                exercises: exercises.filter((e) => e.deckId === d.id).length,
-                retention: null,
-              })),
+          spaces: spacesInOrder().map((s) => ({
+            id: s.id,
+            name: s.name,
+            decks: ordered(s.id).map(({ deck: d, depth }): DeckSummary => ({
+              id: d.id,
+              parentId: d.parentId,
+              name: d.name,
+              depth,
+              due: due.filter((c) => c.exercise.deckId === d.id).length,
+              exercises: exercises.filter((e) => e.deckId === d.id).length,
+              retention: average(
+                exercises
+                  .filter((e) => subtree(d.id).includes(e.deckId))
+                  .map((e) => ({ retention: recallOf(e) })),
+              ),
+              ink: inkOf(d),
             })),
+          })),
         };
       }),
     todayQueue: () => run(queue),
@@ -360,10 +423,13 @@ export function createMemoryBackend(
     undoAnswer: (id) =>
       run(() => {
         const at = log.findLastIndex((l) => l.exerciseId === id);
-        if (undoable.at(-1) !== id || at < 0) fail("not_found", "answer not found");
-        undoable.pop();
+        if (undoable.at(-1)?.id !== id || at < 0) fail("not_found", "answer not found");
+        const before = undoable.pop()?.stability;
         log.splice(at, 1);
-        stored(id).reviewed = log.some((l) => l.exerciseId === id);
+        const e = stored(id);
+        e.reviewed = log.some((l) => l.exerciseId === id);
+        if (before === undefined) delete e.stability;
+        else e.stability = before;
         return null;
       }),
     answer: (id, answer) =>
@@ -379,12 +445,14 @@ export function createMemoryBackend(
               ? answer.rating
               : "good";
         e.reviewed = true;
-        undoable.push(id);
+        undoable.push({ id, stability: e.stability });
+        if (e.stability !== undefined)
+          e.stability = rating === "again" ? SECONDS.again / 86_400 : e.stability * 2.5;
         log.push({ exerciseId: id, at: now(), rating, durationMs: 20_000 });
         return {
           outcome,
           rating,
-          nextDue: new Date(now().getTime() + SECONDS[rating] * 1000).toISOString(),
+          nextDue: (dueAt(id) ?? now()).toISOString(),
         };
       }),
     previewIntervals: () =>
@@ -438,6 +506,11 @@ export function createMemoryBackend(
           position: Math.max(-1, ...siblings.map((d) => d.position)) + 1,
         });
         return id;
+      }),
+    setDeckInk: (id, ink) =>
+      run(() => {
+        deck(id).ink = ink;
+        return null;
       }),
     renameDeck: (id, raw) =>
       run(() => {

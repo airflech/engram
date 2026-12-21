@@ -76,7 +76,7 @@ exercises: number,
  * Average recall now over this deck and its sub-decks; `None` until
  * something in it has been reviewed.
  */
-retention: number | null, };
+retention: number | null, ink: Ink, };
 
 export type ErrorKind = "not_found" | "duplicate" | "invalid" | "invalid_exercise" | "wrong_answer_type" | "bad_pack" | "ai_address" | "ai_unreachable" | "ai_key" | "ai_not_found" | "ai_limit" | "ai_refused" | "ai_cut_off" | "ai_service" | "stopped" | "internal";
 
@@ -122,7 +122,7 @@ export type FadingItem = { exerciseId: ExerciseId, prompt: string,
 /**
  * Deck names from the top, e.g. `["Биохимия", "Цикл Кребса"]`.
  */
-path: Array<string>, retention: number, 
+path: Array<string>, deckId: DeckId, retention: number, 
 /**
  * Whole days past due; 0 when due today.
  */
@@ -161,6 +161,8 @@ duplicates: number, rejected: number, pictures: number, };
 
 export type ImportTarget = { "type": "space", id: SpaceId, } | { "type": "new_space", name: string, };
 
+export type Ink = "blue" | "red" | "green" | "violet" | "amber";
+
 export type IntervalPreview = { rating: Rating, seconds: number, };
 
 export type Issue = { 
@@ -172,6 +174,12 @@ path: string,
  * What is wrong, in Russian, for the person fixing it.
  */
 message: string, };
+
+export type Mark = { exerciseId: ExerciseId, deckId: DeckId, 
+/**
+ * Recall probability now; `None` until the first review.
+ */
+retention: number | null, createdAt: string, };
 
 export type Maturity = { 
 /**
@@ -286,6 +294,11 @@ fading: Array<FadingItem>, goal: Goal,
 /**
  * Exercises forgotten in the last week and not recalled since.
  */
-mistakes: number, };
+mistakes: number, 
+/**
+ * Every exercise as a stroke of the memory print, topic by topic in
+ * sidebar order.
+ */
+print: Array<Mark>, };
 
 export type Verdict = "correct" | "almost_correct" | "incorrect";

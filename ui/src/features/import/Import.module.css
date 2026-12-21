@@ -4,9 +4,9 @@
 
 .title {
   font-size: var(--text-2xl);
-  line-height: 1.15;
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  line-height: 1.08;
+  font-weight: 700;
+  letter-spacing: -0.03em;
   text-wrap: balance;
 }
 
@@ -59,12 +59,11 @@
   position: relative;
   display: inline-flex;
   align-items: center;
-  min-height: 40px;
-  padding: 0 18px;
-  border-radius: var(--radius-sm);
-  background: var(--color-ink);
-  color: var(--color-on-ink);
-  font-weight: 600;
+  border-radius: 14px;
+  padding: 15px 24px;
+  background: var(--color-text);
+  color: var(--color-paper);
+  font: 650 var(--text-md) / 1.2 var(--font-ui);
   cursor: pointer;
 }
 
@@ -99,8 +98,8 @@
 .steps {
   display: grid;
   gap: var(--space-6);
-  margin: var(--space-4) 0 0;
-  padding-left: 1.4em;
+  margin: var(--space-6) 0 0;
+  padding-left: 0;
 }
 
 .steps > li {

@@ -1,6 +1,9 @@
 import { t } from "../../i18n";
 import type { Retention } from "../../design-system/retention";
+import type { Ink } from "../../design-system/ink";
 import type { TodaySummary as CoreSummary } from "../../lib/bindings";
+import { average } from "../../design-system/print";
+import { strokesOf, type LibraryStroke } from "../library/print";
 
 export interface FadingExercise {
   id: number;
@@ -8,6 +11,7 @@ export interface FadingExercise {
   /** Path to the topic, e.g. ["Биохимия", "Цикл Кребса"]. */
   path: string[];
   retention: Retention;
+  ink: Ink;
   /** Days past due; 0 means due today. */
   overdueDays: number;
 }
@@ -21,10 +25,14 @@ export interface TodaySummary {
   goal: { daily: number; done: number; streak: number };
   /** Exercises forgotten in the last week and not recalled since. */
   mistakes: number;
+  print: LibraryStroke[];
+  /** Average recall over everything reviewed; null before the first review. */
+  recall: number | null;
 }
 
 /** Today view of the core's summary. */
 export function toTodayView(summary: CoreSummary, date: Date): TodaySummary {
+  const inks = new Map(summary.spaces.flatMap((sp) => sp.decks.map((d) => [d.id, d.ink])));
   return {
     date,
     dueCount: summary.dueCount,
@@ -34,10 +42,13 @@ export function toTodayView(summary: CoreSummary, date: Date): TodaySummary {
       prompt: f.prompt,
       path: f.path,
       retention: f.retention,
+      ink: inks.get(f.deckId) ?? "blue",
       overdueDays: f.overdueDays,
     })),
     goal: summary.goal,
     mistakes: summary.mistakes,
+    print: strokesOf(summary),
+    recall: average(summary.print),
   };
 }
 

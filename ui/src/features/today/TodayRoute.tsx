@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useNavigation } from "../../app/navigation";
 import { Button, TextField } from "../../design-system/components";
 import { useBackend } from "../../lib/backend";
+import { previewText } from "../../lib/exercise";
 import { useLibrary } from "../library/library";
 import { nameError } from "../library/messages";
 import { toTodayView } from "./model";
@@ -14,6 +15,11 @@ export function TodayRoute({ now }: { now: () => Date }) {
   const { state } = useLibrary();
   const [creating, setCreating] = useState(false);
   const { go } = useNavigation();
+  const backend = useBackend();
+  const describe = useCallback(
+    async (id: number) => previewText((await backend.getExercise(id)).exercise),
+    [backend],
+  );
   if (state.status !== "ready") return null;
   const { summary } = state;
   const hasTopics = summary.spaces.some((sp) => sp.decks.length > 0);
@@ -24,6 +30,8 @@ export function TodayRoute({ now }: { now: () => Date }) {
       <TodayScreen
         today={today}
         {...(today.dueCount > 0 && { onStart: () => go({ name: "session" }) })}
+        describe={describe}
+        onTopic={(deckId) => go({ name: "deck", deckId })}
         onMistakes={() => go({ name: "session", source: { type: "mistakes" } })}
       />
     );

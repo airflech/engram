@@ -3,6 +3,117 @@
   display: grid;
   grid-template-rows: auto 1fr;
   background: var(--color-paper);
+  color: var(--color-text);
+  transition: background-color 250ms var(--ease-out);
+}
+
+/*
+ * The window takes the colour of the topic. Everything inside is built from
+ * the same tokens, so they are turned here once: white on the deep colours,
+ * dark on amber. Checked for contrast in palette.test.ts.
+ */
+.screen[data-ink] {
+  --color-text: #fff;
+  --color-muted: rgb(255 255 255 / 90%);
+  --color-ink: #fff;
+  --color-ink-faded: rgb(255 255 255 / 90%);
+  --color-ink-trace: rgb(255 255 255 / 50%);
+  --color-ink-wash: rgb(20 22 43 / 42%);
+  --color-rule: rgb(255 255 255 / 42%);
+  --color-sheet: rgb(20 22 43 / 22%);
+  --color-error: #fff;
+  --color-on-ink: var(--color-paper);
+}
+
+.screen[data-ink="blue"] {
+  --color-paper: var(--color-stage-blue);
+}
+
+.screen[data-ink="red"] {
+  --color-paper: var(--color-stage-red);
+}
+
+.screen[data-ink="green"] {
+  --color-paper: var(--color-stage-green);
+}
+
+.screen[data-ink="violet"] {
+  --color-paper: var(--color-stage-violet);
+}
+
+.screen[data-ink="amber"] {
+  --color-paper: var(--color-stage-amber);
+  --color-text: #14162b;
+  --color-muted: rgb(20 22 43 / 90%);
+  --color-ink: #14162b;
+  --color-ink-faded: rgb(20 22 43 / 90%);
+  --color-ink-trace: rgb(20 22 43 / 50%);
+  --color-ink-wash: rgb(255 255 255 / 55%);
+  --color-rule: rgb(20 22 43 / 45%);
+  --color-sheet: rgb(255 255 255 / 28%);
+  --color-error: #14162b;
+}
+
+/* The bar's track is only a groove; the answered part must stand out. */
+.screen[data-ink] .bar {
+  --color-rule: rgb(255 255 255 / 25%);
+}
+
+.screen[data-ink="amber"] .bar {
+  --color-rule: rgb(20 22 43 / 18%);
+}
+
+/* Right and wrong cannot rely on red here, so wrong is broken as well as named. */
+.screen[data-ink] :is(.option, .sortRow, .groupRow, .matchRow)[data-state="wrong"] {
+  border-style: dashed;
+  border-width: 2px;
+  box-shadow: none;
+}
+
+.screen[data-ink] .rating[data-rating="good"] {
+  border-color: var(--color-text);
+  background: var(--color-text);
+}
+
+.screen[data-ink] .rating[data-rating="good"] :is(.ratingLabel, .ratingMeta) {
+  color: var(--color-paper);
+}
+
+.screen[data-ink] .rating[data-rating="good"] kbd {
+  background: transparent;
+  color: inherit;
+}
+
+/* The print stands beside the text, never under it. */
+.art {
+  display: none;
+  position: fixed;
+  inset: 72px 0 0 auto;
+  width: 34vw;
+  overflow: hidden;
+  color: var(--color-text);
+  pointer-events: none;
+}
+
+.art > svg {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 92%;
+  max-height: 88%;
+  transform: translateY(-50%);
+}
+
+@media (min-width: 1000px) {
+  .art {
+    display: block;
+  }
+
+  .screen[data-ink] .stage {
+    margin: 0;
+    padding-left: clamp(32px, 6vw, 104px);
+    max-width: min(66vw, 940px);
+  }
 }
 
 .bar {
@@ -15,7 +126,7 @@
   gap: var(--space-5);
   padding: var(--space-3) var(--space-6);
   background: var(--color-paper);
-  border-bottom: 1px solid var(--color-rule);
+  transition: background-color 250ms var(--ease-out);
 }
 
 .count {
@@ -77,8 +188,9 @@
 /* The material is the largest thing on the screen. */
 .question {
   font-family: var(--font-matter);
-  font-size: clamp(22px, 2.6vw, 30px);
-  line-height: 1.45;
+  font-size: clamp(24px, 3vw, 38px);
+  font-weight: 500;
+  line-height: 1.32;
   color: var(--color-text);
 }
 
@@ -226,6 +338,15 @@
   margin-top: calc(-1 * var(--space-2));
 }
 
+.rating,
+.primary {
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
+.rating:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
 .primary {
   justify-self: start;
 }
@@ -333,7 +454,7 @@
 }
 
 .ratingLabel {
-  font: 600 var(--text-sm) / 1.2 var(--font-ui);
+  font: 650 var(--text-md) / 1.2 var(--font-ui);
   color: var(--color-text);
 }
 
@@ -354,6 +475,32 @@
   white-space: nowrap;
 }
 
+.finish {
+  display: grid;
+  align-items: center;
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.donePrint {
+  max-height: 72vh;
+  padding: var(--space-6);
+}
+
+@media (min-width: 960px) {
+  .finish[data-aside] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 959px) {
+  .donePrint {
+    order: -1;
+    max-height: 40vh;
+  }
+}
+
 .centered {
   display: grid;
   gap: var(--space-4);
@@ -366,8 +513,8 @@
 }
 
 .doneTitle {
-  font: 600 var(--text-2xl) / 1.2 var(--font-ui);
-  letter-spacing: -0.01em;
+  font: 700 clamp(2.25rem, 4vw, 3.5rem) / 1.04 var(--font-ui);
+  letter-spacing: -0.035em;
 }
 
 .doneText {

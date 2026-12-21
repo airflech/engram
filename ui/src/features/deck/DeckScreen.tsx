@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigation } from "../../app/navigation";
-import { Button, TextField, Trace } from "../../design-system/components";
+import { Button, InkChoice, Print, TextField, Trace } from "../../design-system/components";
+import { inkStyle, type Ink } from "../../design-system/ink";
 import { retentionLabel } from "../../design-system/retention";
 import { useBackend } from "../../lib/backend";
 import type { DeckId, ExerciseView } from "../../lib/bindings";
 import { kindLabel, previewText } from "../../lib/exercise";
 import { useShortcut } from "../../lib/useShortcut";
 import { useLibrary } from "../library/library";
-import { childrenOf, findDeck, pathOf } from "../library/tree";
+import { strokesOf } from "../library/print";
+import { childrenOf, findDeck, pathOf, subtree } from "../library/tree";
 import { exercisesCount } from "../library/words";
 import s from "./DeckScreen.module.css";
 import { t } from "../../i18n";
@@ -18,11 +20,12 @@ type Load =
 /** A topic: its exercises, sub-topics and how well it is remembered. */
 export function DeckScreen({ deckId }: { deckId: DeckId }) {
   const backend = useBackend();
-  const { state } = useLibrary();
+  const { state, refresh } = useLibrary();
   const { go } = useNavigation();
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [query, setQuery] = useState("");
   const [tag, setTag] = useState<string | null>(null);
+  const [inkProblem, setInkProblem] = useState(false);
 
   const summary = state.status === "ready" ? state.summary : null;
   useEffect(() => {
@@ -55,6 +58,26 @@ export function DeckScreen({ deckId }: { deckId: DeckId }) {
     );
   }, [items, query, tag]);
 
+  const recall = useMemo(
+    () => new Map(summary?.print.map((m) => [m.exerciseId, m.retention])),
+    [summary],
+  );
+  const print = useMemo(() => {
+    const at = summary && findDeck(summary, deckId);
+    if (!at) return [];
+    return strokesOf(summary, { decks: new Set(subtree(at.space, deckId).map((d) => d.id)) });
+  }, [summary, deckId]);
+
+  const paint = async (ink: Ink) => {
+    try {
+      await backend.setDeckInk(deckId, ink);
+      setInkProblem(false);
+      await refresh();
+    } catch {
+      setInkProblem(true);
+    }
+  };
+
   if (!summary) return null;
   const located = findDeck(summary, deckId);
   if (!located) {
@@ -74,46 +97,60 @@ export function DeckScreen({ deckId }: { deckId: DeckId }) {
   const children = childrenOf(space, deck.id);
 
   return (
-    <div className={s.deck}>
-      <nav aria-label={t().deck.where} className={s.crumbs}>
-        <span>{space.name}</span>
-        {parents.map((p) => (
-          <span key={p.id}>
-            <span aria-hidden="true"> › </span>
-            <button
-              type="button"
-              className={s.crumb}
-              onClick={() => go({ name: "deck", deckId: p.id })}
-            >
-              {p.name}
-            </button>
-          </span>
-        ))}
-      </nav>
-      <h1 className={s.title}>{deck.name}</h1>
-      <div className={s.meta}>
-        <span>{exercisesCount(deck.exercises)}</span>
-        {deck.due > 0 && <span>{t().deck.dueToday(deck.due)}</span>}
-        {deck.retention !== null && (
-          <span className={s.retention}>
-            <Trace retention={deck.retention} />
-            {retentionLabel(deck.retention)}
-          </span>
-        )}
-      </div>
+    <div className={s.deck} style={inkStyle(deck.ink)}>
+      <div className={s.hero}>
+        <div>
+          <nav aria-label={t().deck.where} className={s.crumbs}>
+            <span>{space.name}</span>
+            {parents.map((p) => (
+              <span key={p.id}>
+                <span aria-hidden="true"> › </span>
+                <button
+                  type="button"
+                  className={s.crumb}
+                  onClick={() => go({ name: "deck", deckId: p.id })}
+                >
+                  {p.name}
+                </button>
+              </span>
+            ))}
+          </nav>
+          <h1 className={s.title}>{deck.name}</h1>
+          <div className={s.meta}>
+            <span>{exercisesCount(deck.exercises)}</span>
+            {deck.due > 0 && <span>{t().deck.dueToday(deck.due)}</span>}
+            {deck.retention !== null && (
+              <span className={s.retention}>
+                <Trace retention={deck.retention} />
+                {retentionLabel(deck.retention)}
+              </span>
+            )}
+          </div>
 
-      <div className={s.actions}>
-        <Button shortcut="N" onClick={add}>
-          {t().deck.add}
-        </Button>
-        {(deck.exercises > 0 || children.length > 0) && (
-          <Button
-            variant="quiet"
-            onClick={() => go({ name: "session", source: { type: "deck", deckId: deck.id } })}
-          >
-            {t().deck.reviewAll}
-          </Button>
-        )}
+          <div className={s.actions}>
+            <Button shortcut="N" onClick={add}>
+              {t().deck.add}
+            </Button>
+            {(deck.exercises > 0 || children.length > 0) && (
+              <Button
+                variant="quiet"
+                onClick={() => go({ name: "session", source: { type: "deck", deckId: deck.id } })}
+              >
+                {t().deck.reviewAll}
+              </Button>
+            )}
+          </div>
+
+          <div className={s.ink}>
+            <InkChoice label={t().deck.ink} value={deck.ink} onChange={(ink) => void paint(ink)} />
+            {inkProblem && (
+              <p role="alert" className={s.problem}>
+                {t().deck.inkFailed}
+              </p>
+            )}
+          </div>
+        </div>
+        {print.length > 0 && <Print strokes={print} className={s.print} />}
       </div>
 
       {children.length > 0 && (
@@ -188,6 +225,11 @@ export function DeckScreen({ deckId }: { deckId: DeckId }) {
                       onClick={() => go({ name: "edit-exercise", deckId, exerciseId: e.id })}
                     >
                       <span className={s.prompt}>{previewText(e.exercise)}</span>
+                      {recall.get(e.id) != null && (
+                        <span className={s.recall}>
+                          <Trace retention={recall.get(e.id) as number} quiet />
+                        </span>
+                      )}
                       <span className={s.rowMeta}>
                         {kindLabel(e.exercise.kind)}
                         {e.tags.map((t) => (

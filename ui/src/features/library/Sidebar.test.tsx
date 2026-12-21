@@ -25,7 +25,9 @@ describe("Sidebar", () => {
       "aria-current",
       "page",
     );
-    expect(screen.getByText("Чем бледнее тема, тем больше в ней забылось.")).toBeInTheDocument();
+    expect(
+      screen.getByText("Чем больше точек в отпечатке темы, тем больше в ней забылось."),
+    ).toBeInTheDocument();
     await expectAccessible(container);
   });
 

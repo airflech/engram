@@ -9,6 +9,7 @@ pub mod content;
 pub mod exercise;
 pub mod grade;
 pub mod ids;
+pub mod ink;
 pub mod media;
 pub mod pack;
 
@@ -17,6 +18,7 @@ pub use content::{Content, Exercise, Issue};
 pub use exercise::ExerciseKind;
 pub use grade::{grade, rating_for, Confidence, GradeError, Outcome, Rating, Response};
 pub use ids::{DeckId, ExerciseId, SpaceId};
+pub use ink::Ink;
 pub use media::{MediaInfo, MediaType};
 
 /// Version of the engram core, taken from the workspace manifest.

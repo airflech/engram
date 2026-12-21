@@ -22,6 +22,7 @@ import type {
   ImportPreview,
   ImportReport,
   ImportTarget,
+  Ink,
   IntervalPreview,
   MediaInfo,
   Issue,
@@ -107,6 +108,7 @@ export const api = {
 
   createDeck: (spaceId: SpaceId, parentId: DeckId | null, name: string) =>
     call<DeckId>("create_deck", { spaceId, parentId, name }),
+  setDeckInk: (id: DeckId, ink: Ink) => call<null>("set_deck_ink", { id, ink }),
   renameDeck: (id: DeckId, name: string) => call<null>("rename_deck", { id, name }),
   moveDeck: (id: DeckId, parentId: DeckId | null) => call<null>("move_deck", { id, parentId }),
   deleteDeck: (id: DeckId) => call<null>("delete_deck", { id }),

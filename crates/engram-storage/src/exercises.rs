@@ -177,6 +177,21 @@ impl Storage {
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
 
+    /// Every exercise with its deck and when it was added, oldest first.
+    pub fn exercise_origins(&self) -> Result<Vec<(ExerciseId, DeckId, Timestamp)>> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT id, deck_id, created_at FROM exercises ORDER BY id")?;
+        let rows = stmt.query_map([], |r| {
+            Ok((
+                ExerciseId(r.get(0)?),
+                DeckId(r.get(1)?),
+                Timestamp::from_second(r.get(2)?).unwrap_or(Timestamp::UNIX_EPOCH),
+            ))
+        })?;
+        Ok(rows.collect::<std::result::Result<_, _>>()?)
+    }
+
     /// Every tag in use, alphabetically.
     pub fn list_tags(&self) -> Result<Vec<String>> {
         let mut stmt = self

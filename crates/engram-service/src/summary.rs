@@ -1,9 +1,9 @@
 //! The Today screen: what is due, how long it takes, what is fading.
 
 use crate::{Engram, Result};
-use engram_core::{DeckId, ExerciseId, SpaceId};
+use engram_core::{DeckId, ExerciseId, Ink, SpaceId};
 use engram_scheduler::Scheduler;
-use engram_storage::Deck;
+use engram_storage::{Deck, Storage};
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -27,6 +27,21 @@ pub struct TodaySummary {
     pub goal: crate::Goal,
     /// Exercises forgotten in the last week and not recalled since.
     pub mistakes: u32,
+    /// Every exercise as a stroke of the memory print, topic by topic in
+    /// sidebar order.
+    pub print: Vec<Mark>,
+}
+
+/// One exercise in the memory print.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct Mark {
+    pub exercise_id: ExerciseId,
+    pub deck_id: DeckId,
+    /// Recall probability now; `None` until the first review.
+    pub retention: Option<f64>,
+    pub created_at: Timestamp,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -54,6 +69,7 @@ pub struct DeckSummary {
     /// Average recall now over this deck and its sub-decks; `None` until
     /// something in it has been reviewed.
     pub retention: Option<f64>,
+    pub ink: Ink,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -64,6 +80,7 @@ pub struct FadingItem {
     pub prompt: String,
     /// Deck names from the top, e.g. `["Биохимия", "Цикл Кребса"]`.
     pub path: Vec<String>,
+    pub deck_id: DeckId,
     pub retention: f64,
     /// Whole days past due; 0 when due today.
     pub overdue_days: u32,
@@ -96,6 +113,28 @@ fn mean(values: &[f64]) -> Option<f64> {
     (!values.is_empty()).then(|| values.iter().sum::<f64>() / values.len() as f64)
 }
 
+/// Every exercise in sidebar order of its topic. Within a topic they stay in
+/// the order they were added.
+fn print_of(
+    storage: &Storage,
+    decks: &[Deck],
+    recall: &HashMap<ExerciseId, f64>,
+) -> Result<Vec<Mark>> {
+    let place: HashMap<DeckId, usize> = decks.iter().enumerate().map(|(i, d)| (d.id, i)).collect();
+    let mut print: Vec<Mark> = storage
+        .exercise_origins()?
+        .into_iter()
+        .map(|(exercise_id, deck_id, created_at)| Mark {
+            exercise_id,
+            deck_id,
+            retention: recall.get(&exercise_id).copied(),
+            created_at,
+        })
+        .collect();
+    print.sort_by_key(|m| place.get(&m.deck_id).copied());
+    Ok(print)
+}
+
 pub(crate) fn build<S: Scheduler>(
     app: &Engram<S>,
     now: Timestamp,
@@ -111,11 +150,14 @@ pub(crate) fn build<S: Scheduler>(
         *due_by_deck.entry(item.exercise.deck_id).or_default() += 1;
     }
     let mut recall_by_deck: HashMap<DeckId, Vec<f64>> = HashMap::new();
+    let mut recall: HashMap<ExerciseId, f64> = HashMap::new();
     for r in &reviewed {
+        let now_at = app.scheduler.retrievability(&r.state, now);
+        recall.insert(r.exercise.id, now_at);
         recall_by_deck
             .entry(r.exercise.deck_id)
             .or_default()
-            .push(app.scheduler.retrievability(&r.state, now));
+            .push(now_at);
     }
 
     let mut all_decks: Vec<Deck> = Vec::new();
@@ -142,6 +184,7 @@ pub(crate) fn build<S: Scheduler>(
                     due: due_by_deck.get(&d.id).copied().unwrap_or(0),
                     exercises: counts.get(&d.id).copied().unwrap_or(0),
                     retention: mean(&recalls),
+                    ink: d.ink,
                 })
             })
             .collect::<Result<Vec<_>>>()?;
@@ -168,6 +211,7 @@ pub(crate) fn build<S: Scheduler>(
             FadingItem {
                 exercise_id: q.exercise.id,
                 prompt: q.exercise.exercise.content.preview_text(),
+                deck_id: q.exercise.deck_id,
                 path: path_of(q.exercise.deck_id, &by_id),
                 retention: r,
                 overdue_days: u32::try_from(
@@ -196,6 +240,7 @@ pub(crate) fn build<S: Scheduler>(
         fading,
         goal: app.goal(day_start)?,
         mistakes: u32::try_from(app.mistakes(day_start)?.len()).unwrap_or(u32::MAX),
+        print: print_of(storage, &all_decks, &recall)?,
     })
 }
 
@@ -270,7 +315,21 @@ mod tests {
             "parent averages its sub-decks"
         );
 
+        let print: Vec<_> = s
+            .print
+            .iter()
+            .map(|m| (m.deck_id, m.retention.is_some()))
+            .collect();
+        assert_eq!(
+            print,
+            [(a, false), (a, false), (krebs, true)],
+            "topic by topic, not in the order added"
+        );
+        assert_eq!(s.print[2].exercise_id, forgotten);
+        assert_eq!(s.print[2].retention, decks[2].retention);
+
         assert_eq!(s.fading.len(), 1);
+        assert_eq!(s.fading[0].deck_id, krebs);
         let f = &s.fading[0];
         assert_eq!(f.exercise_id, forgotten);
         assert_eq!(f.path, ["Биохимия", "Цикл Кребса"]);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contrast, luminance, mix, parseHex, toHex } from "./color";
+import { blend, contrast, parseHex, toHex } from "./color";
 
 describe("parseHex / toHex", () => {
   it("round-trips colors", () => {
@@ -17,20 +17,11 @@ describe("parseHex / toHex", () => {
   });
 });
 
-describe("mix", () => {
-  it("returns the endpoints at 0 and 1", () => {
-    expect(mix("#2B45D4", "#5E6680", 0)).toBe("#2B45D4");
-    expect(mix("#2B45D4", "#5E6680", 1)).toBe("#5E6680");
-  });
-
-  it("clamps t outside 0..1", () => {
-    expect(mix("#000000", "#FFFFFF", -1)).toBe("#000000");
-    expect(mix("#000000", "#FFFFFF", 2)).toBe("#FFFFFF");
-  });
-
-  it("moves lightness monotonically from black to white", () => {
-    const steps = [0, 0.25, 0.5, 0.75, 1].map((t) => luminance(mix("#000000", "#FFFFFF", t)));
-    for (let i = 1; i < steps.length; i++) expect(steps[i]).toBeGreaterThan(steps[i - 1] as number);
+describe("blend", () => {
+  it("paints a see-through colour over another", () => {
+    expect(blend("#FFFFFF", "#000000", 0)).toBe("#000000");
+    expect(blend("#FFFFFF", "#000000", 1)).toBe("#FFFFFF");
+    expect(blend("#FFFFFF", "#000000", 0.5)).toBe("#808080");
   });
 });
 
