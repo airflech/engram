@@ -16,6 +16,8 @@ pub const KEEP: usize = 14;
 
 const PREFIX: &str = "engram-";
 const SUFFIX: &str = ".db";
+/// A copy being made; not a backup until it gets its own name.
+const PARTIAL: &str = "engram-partial.tmp";
 const STAMP: &str = "%Y%m%d-%H%M%S";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -103,7 +105,18 @@ pub fn create_beside(
         n += 1;
     }
     let path = dir.join(&name);
-    storage.copy_into(&path)?;
+    // Under another name until it is whole: a copy cut short by a full disk
+    // must not pass for the newest backup.
+    let partial = dir.join(PARTIAL);
+    let _ = fs::remove_file(&partial);
+    let copied = storage
+        .copy_into(&partial)
+        .map_err(BackupError::from)
+        .and_then(|()| Ok(fs::rename(&partial, &path)?));
+    if copied.is_err() {
+        let _ = fs::remove_file(&partial);
+    }
+    copied?;
     prune(dir, KEEP, &[Some(name.as_str()), spared])?;
     Ok(Backup {
         bytes: fs::metadata(&path)?.len(),
@@ -329,5 +342,21 @@ mod tests {
         }
         restore(&dir, &good.name, &db).unwrap();
         assert_eq!(count(&Storage::open(&db).unwrap()), 300);
+    }
+
+    #[test]
+    fn a_failed_copy_leaves_nothing_behind() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().join("backups");
+        let db = tmp.path().join("engram.db");
+        drop(library(&db, 300));
+        let mut bytes = fs::read(&db).unwrap();
+        let half = bytes.len() / 2;
+        bytes[half..half + 8192].fill(0x5A);
+        fs::write(&db, bytes).unwrap();
+        let s = Storage::open(&db).unwrap();
+        assert!(create(&s, &dir, t("2026-12-18T09:00:00Z")).is_err());
+        assert_eq!(list(&dir).unwrap(), []);
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 0);
     }
 }
