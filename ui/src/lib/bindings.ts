@@ -23,6 +23,26 @@ export type Backup = {
  */
 name: string, createdAt: string, bytes: number, };
 
+export type BatchId = number;
+
+export type BatchView = { id: BatchId, 
+/**
+ * What the program calls itself; empty if it did not say.
+ */
+client: string, createdAt: string, 
+/**
+ * Exercises of it still in the library.
+ */
+exercises: number, 
+/**
+ * Topics created for it that are still there.
+ */
+topics: number, 
+/**
+ * Where they are: the space, then topics from the top.
+ */
+places: Array<Array<string>>, };
+
 export type Category = { name: string, items: Array<string>, };
 
 export type ChoiceOption = { text: string, correct: boolean, };
@@ -38,6 +58,20 @@ message: string,
 issues: Array<Issue>, };
 
 export type Confidence = "guess" | "likely" | "sure";
+
+export type Connection = { 
+/**
+ * JSON with `mcpServers`, as most programs take it.
+ */
+config: string, 
+/**
+ * Command for Claude Code; absent on Windows, where shells disagree on quoting.
+ */
+command: string | null, 
+/**
+ * The app runs from a temporary place: move it first.
+ */
+temporary: boolean, };
 
 export type Content = { "kind": "flashcard", front: string, back: string, 
 /**
@@ -199,6 +233,21 @@ young: number,
  */
 mature: number, };
 
+export type McpAccess = { 
+/**
+ * Off until the learner turns it on.
+ */
+enabled: boolean, 
+/**
+ * Additions wait for the learner before they enter the library.
+ */
+reviewFirst: boolean, 
+/**
+ * The topics a program works with, each with its subtopics; `None` for
+ * the whole library.
+ */
+topics: Array<DeckId> | null, };
+
 export type MediaInfo = { 
 /**
  * Name to refer to it by: `<sha256>.<ext>`.
@@ -299,6 +348,46 @@ mistakes: number,
  * Every exercise as a stroke of the memory print, topic by topic in
  * sidebar order.
  */
-print: Array<Mark>, };
+print: Array<Mark>, 
+/**
+ * Additions of AI programs that wait for the learner; not counted above.
+ */
+waiting: Waiting, };
+
+export type UndoReport = { exercises: number, topics: number, 
+/**
+ * Exercises that stay because the learner answered or changed them.
+ */
+kept: number, };
+
+export type UndoView = { 
+/**
+ * Leaving what the learner answered or changed.
+ */
+untouched: UndoReport, 
+/**
+ * Everything, with the answers to it.
+ */
+everything: UndoReport, };
 
 export type Verdict = "correct" | "almost_correct" | "incorrect";
+
+export type Waiting = { exercises: number, 
+/**
+ * Additions; one may bring a topic and no exercises.
+ */
+batches: number, };
+
+export type WaitingBatch = { id: BatchId, client: string, createdAt: string, 
+/**
+ * Where it goes: the space, then topics from the top.
+ */
+place: Array<string>, 
+/**
+ * How many topics at the end of `place` do not exist yet.
+ */
+newTopics: number, 
+/**
+ * Empty when the program only asked for a topic.
+ */
+exercises: Array<Exercise>, };

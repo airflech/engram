@@ -133,6 +133,7 @@ impl From<StorageError> for CommandError {
             }
             StorageError::Sqlite(_)
             | StorageError::SchemaTooNew { .. }
+            | StorageError::SchemaTooOld { .. }
             | StorageError::Corrupt(_) => ErrorKind::Internal,
         };
         Self::new(kind, e.to_string())
@@ -166,7 +167,7 @@ impl From<engram_core::pack::PackError> for CommandError {
     }
 }
 
-type Res<T> = Result<T, CommandError>;
+pub(crate) type Res<T> = Result<T, CommandError>;
 
 /// The use cases behind each command, free of Tauri.
 pub mod ops {
@@ -191,6 +192,7 @@ pub mod ops {
     ) -> Res<()> {
         use engram_service::backups;
         backups::create(app.storage(), dir, now)?;
+        let access = app.mcp_access()?;
         // Close the library so its file can be replaced.
         drop(std::mem::replace(
             app,
@@ -198,7 +200,8 @@ pub mod ops {
         ));
         let restored = backups::restore(dir, name, db);
         *app = Engram::new(engram_storage::Storage::open(db)?);
-        Ok(restored?)
+        restored?;
+        Ok(app.recheck_mcp_access(&access)?)
     }
 
     /// Answer to a request on the `media:` protocol, as status, content
@@ -331,7 +334,10 @@ pub mod ops {
     }
 }
 
-fn with<T>(state: &tauri::State<'_, AppState>, f: impl FnOnce(&mut Engram) -> Res<T>) -> Res<T> {
+pub(crate) fn with<T>(
+    state: &tauri::State<'_, AppState>,
+    f: impl FnOnce(&mut Engram) -> Res<T>,
+) -> Res<T> {
     let mut app = state
         .app
         .lock()
@@ -779,6 +785,27 @@ mod tests {
         assert_eq!(app.storage().list_spaces().unwrap().len(), 1);
     }
 
+    #[test]
+    fn an_old_backup_does_not_open_the_library_to_programs_again() {
+        use engram_service::assistant::McpAccess;
+        let tmp = tempfile::tempdir().unwrap();
+        let db = tmp.path().join("engram.db");
+        let dir = tmp.path().join("backups");
+        let mut app = Engram::new(Storage::open(&db).unwrap());
+        let on = McpAccess {
+            enabled: true,
+            ..McpAccess::default()
+        };
+        app.set_mcp_access(&on).unwrap();
+        let open = engram_service::backups::create(app.storage(), &dir, now()).unwrap();
+        let hours = |n| now() + jiff::SignedDuration::from_hours(n);
+        ops::restore_backup(&mut app, &dir, &db, &open.name, hours(1)).unwrap();
+        assert!(app.mcp_access().unwrap().enabled, "nothing changed since");
+        app.set_mcp_access(&McpAccess::default()).unwrap();
+        ops::restore_backup(&mut app, &dir, &db, &open.name, hours(2)).unwrap();
+        assert!(!app.mcp_access().unwrap().enabled);
+    }
+
     fn tf() -> Exercise {
         Exercise {
             content: Content::TrueFalse {
@@ -815,7 +842,7 @@ mod tests {
         assert_eq!(info.spaces, 1);
         assert_eq!(
             serde_json::to_value(info).unwrap(),
-            serde_json::json!({ "version": engram_core::VERSION, "schemaVersion": 5, "spaces": 1 })
+            serde_json::json!({ "version": engram_core::VERSION, "schemaVersion": 6, "spaces": 1 })
         );
     }
 
@@ -977,6 +1004,14 @@ mod tests {
             s::ExportTarget::decl(&cfg),
             s::Stats::decl(&cfg),
             engram_service::backups::Backup::decl(&cfg),
+            c::BatchId::decl(&cfg),
+            s::assistant::McpAccess::decl(&cfg),
+            s::assistant::BatchView::decl(&cfg),
+            s::assistant::WaitingBatch::decl(&cfg),
+            s::assistant::UndoReport::decl(&cfg),
+            s::assistant::UndoView::decl(&cfg),
+            s::Waiting::decl(&cfg),
+            engram_mcp::Connection::decl(&cfg),
             s::Goal::decl(&cfg),
             s::Maturity::decl(&cfg),
             c::ExerciseKind::decl(&cfg),

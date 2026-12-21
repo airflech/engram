@@ -112,7 +112,7 @@ impl Storage {
     pub fn update_exercise(&self, id: ExerciseId, ex: &Exercise) -> Result<()> {
         let json = checked(ex)?;
         let n = self.conn.execute(
-            "UPDATE exercises SET kind = ?1, content = ?2, updated_at = unixepoch() WHERE id = ?3",
+            "UPDATE exercises SET kind = ?1, content = ?2, updated_at = unixepoch(), changed = 1 WHERE id = ?3",
             params![ex.content.kind().id(), json, id.0],
         )?;
         if n == 0 {
@@ -124,7 +124,7 @@ impl Storage {
     pub fn move_exercise(&self, id: ExerciseId, deck: DeckId) -> Result<()> {
         self.deck_space(deck)?;
         if self.conn.execute(
-            "UPDATE exercises SET deck_id = ?1 WHERE id = ?2",
+            "UPDATE exercises SET deck_id = ?1, changed = 1 WHERE id = ?2",
             params![deck.0, id.0],
         )? == 0
         {
@@ -146,7 +146,11 @@ impl Storage {
 
     /// Replace the tags of an exercise.
     pub fn set_tags(&mut self, id: ExerciseId, tags: &[&str]) -> Result<()> {
-        let tx = self.conn.savepoint()?;
+        self.atomically(|s| s.set_tags_now(id, tags))
+    }
+
+    fn set_tags_now(&self, id: ExerciseId, tags: &[&str]) -> Result<()> {
+        let tx = &self.conn;
         let exists: bool = tx.query_row(
             "SELECT EXISTS(SELECT 1 FROM exercises WHERE id = ?1)",
             params![id.0],
@@ -159,12 +163,20 @@ impl Storage {
             "DELETE FROM exercise_tags WHERE exercise_id = ?1",
             params![id.0],
         )?;
-        write_tags(&tx, id, tags)?;
-        tx.execute(
+        write_tags(tx, id, tags)?;
+        self.drop_unused_tags()?;
+        self.conn.execute(
+            "UPDATE exercises SET changed = 1 WHERE id = ?1",
+            params![id.0],
+        )?;
+        Ok(())
+    }
+
+    pub(crate) fn drop_unused_tags(&self) -> Result<()> {
+        self.conn.execute(
             "DELETE FROM tags WHERE id NOT IN (SELECT tag_id FROM exercise_tags)",
             [],
         )?;
-        tx.commit()?;
         Ok(())
     }
 

@@ -6,6 +6,7 @@
 //! place.
 
 mod anki;
+pub mod assistant;
 pub mod backups;
 mod packs;
 mod queue;
@@ -13,13 +14,14 @@ mod stats;
 mod summary;
 
 pub use anki::read_anki;
+pub use assistant::{BatchView, McpAccess, UndoReport, UndoView, WaitingBatch};
 pub use packs::{
     preview, read_csv, read_pack, ExportTarget, ImportPreview, ImportReport, ImportTarget,
     PackFile, PreviewDeck,
 };
 pub use queue::{interleave, QueueItem};
 pub use stats::{Goal, Maturity, Stats, ACTIVITY_DAYS, DEFAULT_GOAL, FORECAST_DAYS, MAX_GOAL};
-pub use summary::{DeckSummary, FadingItem, Mark, SpaceSummary, TodaySummary};
+pub use summary::{DeckSummary, FadingItem, Mark, SpaceSummary, TodaySummary, Waiting};
 
 use engram_core::{
     grade, rating_for, Confidence, ExerciseId, GradeError, Outcome, Rating, Response,

@@ -17,7 +17,7 @@ pub use answer::{normalize, Verdict};
 pub use content::{Content, Exercise, Issue};
 pub use exercise::ExerciseKind;
 pub use grade::{grade, rating_for, Confidence, GradeError, Outcome, Rating, Response};
-pub use ids::{DeckId, ExerciseId, SpaceId};
+pub use ids::{BatchId, DeckId, ExerciseId, SpaceId};
 pub use ink::Ink;
 pub use media::{MediaInfo, MediaType};
 

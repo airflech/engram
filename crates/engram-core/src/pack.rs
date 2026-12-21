@@ -297,6 +297,11 @@ pub fn read(text: &str) -> Result<Checked, PackError> {
         line: e.line(),
         column: e.column(),
     })?;
+    read_value(&value)
+}
+
+/// Read a pack from parsed JSON, checking every exercise.
+pub fn read_value(value: &Value) -> Result<Checked, PackError> {
     let obj = value.as_object().ok_or_else(|| {
         PackError::Shape("пакет должен быть объектом JSON с полями «title» и «decks»".to_owned())
     })?;

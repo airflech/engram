@@ -20,6 +20,7 @@ engram-core.workspace = true
 engram-storage.workspace = true
 engram-service.workspace = true
 engram-ai.workspace = true
+engram-mcp.workspace = true
 keyring.workspace = true
 tokio = { workspace = true, features = ["sync", "macros"] }
 jiff.workspace = true
@@ -38,6 +39,7 @@ tempfile.workspace = true
 # Only tests derive TypeScript types; release builds carry no ts-rs.
 engram-service = { workspace = true, features = ["ts"] }
 engram-ai = { workspace = true, features = ["ts"] }
+engram-mcp = { workspace = true, features = ["ts"] }
 engram-core = { workspace = true, features = ["schema"] }
 schemars.workspace = true
 serde_json.workspace = true

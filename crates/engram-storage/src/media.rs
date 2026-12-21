@@ -28,6 +28,11 @@ impl Storage {
     /// Store a picture and return its name. The same bytes always get the
     /// same name and are stored once.
     pub fn add_media(&self, bytes: &[u8]) -> Result<MediaInfo> {
+        Ok(self.add_media_once(bytes)?.0)
+    }
+
+    /// [`Self::add_media`], also telling whether the picture is new here.
+    pub fn add_media_once(&self, bytes: &[u8]) -> Result<(MediaInfo, bool)> {
         if bytes.len() > MAX_MEDIA_BYTES {
             return Err(StorageError::Invalid("picture is larger than 10 MB"));
         }
@@ -35,16 +40,17 @@ impl Storage {
             "not a PNG, JPEG, WebP or GIF picture",
         ))?;
         let name = name_of(bytes, media_type);
-        self.conn.execute(
+        let added = self.conn.execute(
             "INSERT OR IGNORE INTO media (name, mime, bytes) VALUES (?1, ?2, ?3)",
             params![name, media_type.mime(), bytes],
         )?;
-        Ok(MediaInfo {
+        let info = MediaInfo {
             name,
             media_type,
             // At most 10 MB, checked above.
             size: u32::try_from(bytes.len()).unwrap_or(u32::MAX),
-        })
+        };
+        Ok((info, added > 0))
     }
 
     /// A stored picture by name.

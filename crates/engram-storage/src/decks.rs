@@ -108,7 +108,7 @@ impl Storage {
         let n = self
             .conn
             .execute(
-                "UPDATE decks SET name = ?1, name_key = ?2 WHERE id = ?3",
+                "UPDATE decks SET name = ?1, name_key = ?2, changed = 1 WHERE id = ?3",
                 params![name, name_key(name), id.0],
             )
             .map_err(|e| unique_violation(e, name))?;
@@ -121,7 +121,7 @@ impl Storage {
     /// Choose the colour of a deck.
     pub fn set_deck_ink(&self, id: DeckId, ink: Ink) -> Result<()> {
         let n = self.conn.execute(
-            "UPDATE decks SET ink = ?1 WHERE id = ?2",
+            "UPDATE decks SET ink = ?1, changed = 1 WHERE id = ?2",
             params![ink.name(), id.0],
         )?;
         if n == 0 {
@@ -143,7 +143,7 @@ impl Storage {
         }
         self.conn
             .execute(
-                "UPDATE decks SET parent_id = ?1 WHERE id = ?2",
+                "UPDATE decks SET parent_id = ?1, changed = 1 WHERE id = ?2",
                 params![new_parent.map(|p| p.0), id.0],
             )
             .map_err(|e| unique_violation(e, "deck"))?;

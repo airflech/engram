@@ -3,6 +3,7 @@
 
 mod ai;
 mod commands;
+mod mcp;
 
 use engram_service::Engram;
 use engram_storage::Storage;
@@ -114,6 +115,16 @@ pub fn run() {
             commands::forget_ai,
             commands::ai_generate,
             commands::ai_stop,
+            mcp::outside_changes,
+            mcp::mcp_access,
+            mcp::set_mcp_access,
+            mcp::mcp_connection,
+            mcp::mcp_batches,
+            mcp::preview_mcp_undo,
+            mcp::undo_mcp_batch,
+            mcp::mcp_waiting,
+            mcp::accept_mcp_batch,
+            mcp::discard_mcp_batch,
         ])
         .run(tauri::generate_context!())
         .expect("error while running engram");

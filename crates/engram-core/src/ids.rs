@@ -26,6 +26,8 @@ id!(
     DeckId,
     /// One exercise.
     ExerciseId,
+    /// Everything an AI program added in one call.
+    BatchId,
 );
 
 #[cfg(test)]
