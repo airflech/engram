@@ -12,6 +12,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0004_settings.sql"),
     include_str!("../migrations/0005_deck_ink.sql"),
     include_str!("../migrations/0006_batches.sql"),
+    include_str!("../migrations/0007_portion.sql"),
 ];
 
 /// Latest schema version this build knows.
@@ -85,6 +86,30 @@ mod tests {
             "Old",
             "data survives the upgrade"
         );
+    }
+
+    #[test]
+    fn a_library_in_use_keeps_taking_everything_at_once() {
+        let upgraded = |fill: &str| {
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join("v6.db");
+            {
+                let conn = Connection::open(&path).unwrap();
+                for sql in &MIGRATIONS[..6] {
+                    conn.execute_batch(sql).unwrap();
+                }
+                conn.pragma_update(None, "user_version", 6).unwrap();
+                conn.execute_batch(fill).unwrap();
+            }
+            let s = Storage::open(&path).unwrap();
+            s.setting::<u32>("portion_minutes").unwrap()
+        };
+        let topic = "INSERT INTO spaces (id, name) VALUES (1, 'S');
+                     INSERT INTO decks (id, space_id, name) VALUES (1, 1, 'D');";
+        let card = "INSERT INTO exercises (deck_id, kind, content) VALUES (1, 'flashcard', '{}');";
+        assert_eq!(upgraded(&format!("{topic}{card}")), Some(0));
+        assert_eq!(upgraded(topic), None, "nothing to be used to yet");
+        assert_eq!(upgraded(""), None);
     }
 
     #[test]

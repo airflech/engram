@@ -12,7 +12,7 @@ import { t } from "../../i18n";
 
 /** Today: what to review, or how to start when the library is empty. */
 export function TodayRoute({ now }: { now: () => Date }) {
-  const { state } = useLibrary();
+  const { state, refresh } = useLibrary();
   const [creating, setCreating] = useState(false);
   const { go } = useNavigation();
   const backend = useBackend();
@@ -30,6 +30,13 @@ export function TodayRoute({ now }: { now: () => Date }) {
       <TodayScreen
         today={today}
         {...(today.dueCount > 0 && { onStart: () => go({ name: "session" }) })}
+        {...(today.portion.more > 0 && {
+          onMore: () => go({ name: "session", source: { type: "more" } }),
+        })}
+        onPortion={async (minutes) => {
+          await backend.setPortion(minutes);
+          await refresh();
+        }}
         describe={describe}
         onTopic={(deckId) => go({ name: "deck", deckId })}
         onWaiting={() => go({ name: "waiting" })}

@@ -33,6 +33,7 @@ describe("Settings", () => {
     await user.type(field, "2{Enter}");
     expect(await screen.findByText("Сохранено")).toBeInTheDocument();
     expect(await backend.newPerDay()).toBe(2);
+    expect(screen.getByText(/Если каждый день брать 2 новых.*10 минут в день/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Сегодня" }));
     expect(
       await screen.findByRole("heading", { level: 1, name: /На сегодня 2 упражнения/ }),

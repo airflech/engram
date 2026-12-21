@@ -20,18 +20,22 @@ export const dayOf = (t: Date, dayStart: Date) =>
   // Rounded: with a clock change between them, midnights are not whole days apart.
   Math.round((new Date(t).setHours(0, 0, 0, 0) - dayStart.getTime()) / DAY);
 
-/** The current streak (reaching today or yesterday) and the longest one. */
+/** The current streak and the longest one. One missed day a week is forgiven. */
 export function streaks(activeDays: Iterable<number>): { current: number; longest: number } {
   const days = [...new Set(activeDays)].filter((d) => d <= 0).sort((a, b) => b - a);
-  const runs: { earliest: number; length: number }[] = [];
+  const runs: { earliest: number; length: number; forgiven?: number }[] = [];
   for (const d of days) {
     const last = runs.at(-1);
     if (last && last.earliest === d + 1) {
       last.earliest = d;
       last.length += 1;
-    } else runs.push({ earliest: d, length: 1 });
+    } else if (last?.earliest === d + 2 && (last.forgiven ?? Infinity) - (d + 1) >= 7) {
+      last.earliest = d;
+      last.length += 1;
+      last.forgiven = d + 1;
+    } else runs.push({ earliest: d, length: 1, ...(!last && d === -2 && { forgiven: -1 }) });
   }
-  const current = days[0] !== undefined && days[0] >= -1 ? (runs[0]?.length ?? 0) : 0;
+  const current = days[0] !== undefined && days[0] >= -2 ? (runs[0]?.length ?? 0) : 0;
   return { current, longest: Math.max(0, ...runs.map((r) => r.length)) };
 }
 

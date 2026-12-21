@@ -16,7 +16,7 @@ const FADING_SHOWN: usize = 5;
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct TodaySummary {
-    /// Reviews due plus new exercises available today.
+    /// Exercises left in today's portion, reviews and new ones.
     pub due_count: u32,
     pub new_count: u32,
     /// Estimated minutes for the whole queue, rounded up.
@@ -25,6 +25,8 @@ pub struct TodaySummary {
     /// Weakest due exercises, weakest first.
     pub fading: Vec<FadingItem>,
     pub goal: crate::Goal,
+    /// How the day's work is portioned out.
+    pub portion: crate::Portion,
     /// Exercises forgotten in the last week and not recalled since.
     pub mistakes: u32,
     /// Every exercise as a stroke of the memory print, topic by topic in
@@ -80,7 +82,8 @@ pub struct DeckSummary {
     pub parent_id: Option<DeckId>,
     pub name: String,
     pub depth: u32,
-    /// Due reviews and available new exercises in this deck itself.
+    /// Due reviews and available new exercises in this deck itself, whether
+    /// or not they fit into today's portion.
     pub due: u32,
     /// Exercises in this deck itself, not counting sub-decks.
     pub exercises: u32,
@@ -159,13 +162,15 @@ pub(crate) fn build<S: Scheduler>(
     day_start: Timestamp,
 ) -> Result<TodaySummary> {
     let storage = app.storage();
-    let queue = app.today_queue(now, day_start)?;
+    let load = app.load(now, day_start)?;
+    let queue = load.today();
     let reviewed = storage.all_reviewed(None)?;
     let counts = storage.exercise_counts()?;
 
     let mut due_by_deck: HashMap<DeckId, u32> = HashMap::new();
-    for item in &queue {
-        *due_by_deck.entry(item.exercise.deck_id).or_default() += 1;
+    let waiting = load.due.iter().map(|(d, _)| &d.exercise);
+    for exercise in waiting.chain(&load.fresh) {
+        *due_by_deck.entry(exercise.deck_id).or_default() += 1;
     }
     let mut recall_by_deck: HashMap<DeckId, Vec<f64>> = HashMap::new();
     let mut recall: HashMap<ExerciseId, f64> = HashMap::new();
@@ -214,49 +219,40 @@ pub(crate) fn build<S: Scheduler>(
     }
 
     let by_id: HashMap<DeckId, &Deck> = all_decks.iter().map(|d| (d.id, d)).collect();
-    let mut fading: Vec<FadingItem> = queue
+    let fading: Vec<FadingItem> = load
+        .due
         .iter()
-        .filter_map(|q| {
-            q.retrievability
-                .filter(|r| *r < FADING_BELOW)
-                .map(|r| (q, r))
-        })
-        .map(|(q, r)| {
-            let due = reviewed
-                .iter()
-                .find(|x| x.exercise.id == q.exercise.id)
-                .map_or(now, |x| x.state.due);
-            FadingItem {
-                exercise_id: q.exercise.id,
-                prompt: q.exercise.exercise.content.preview_text(),
-                deck_id: q.exercise.deck_id,
-                path: path_of(q.exercise.deck_id, &by_id),
-                retention: r,
-                overdue_days: u32::try_from(
-                    due.duration_until(now).as_secs().div_euclid(86_400).max(0),
-                )
-                .unwrap_or(u32::MAX),
-            }
+        .take_while(|(_, r)| *r < FADING_BELOW)
+        .take(FADING_SHOWN)
+        .map(|(item, r)| FadingItem {
+            exercise_id: item.exercise.id,
+            prompt: item.exercise.exercise.content.preview_text(),
+            deck_id: item.exercise.deck_id,
+            path: path_of(item.exercise.deck_id, &by_id),
+            retention: *r,
+            overdue_days: u32::try_from(
+                item.state
+                    .due
+                    .duration_until(now)
+                    .as_secs()
+                    .div_euclid(86_400)
+                    .max(0),
+            )
+            .unwrap_or(u32::MAX),
         })
         .collect();
-    fading.sort_by(|a, b| {
-        a.retention
-            .partial_cmp(&b.retention)
-            .unwrap_or(std::cmp::Ordering::Equal)
-    });
-    fading.truncate(FADING_SHOWN);
 
     let new_count = u32::try_from(queue.iter().filter(|q| q.retrievability.is_none()).count())
         .unwrap_or(u32::MAX);
     let due_count = u32::try_from(queue.len()).unwrap_or(u32::MAX);
-    let minutes = (due_count * app.settings.seconds_per_exercise).div_ceil(60);
     Ok(TodaySummary {
         due_count,
         new_count,
-        minutes,
+        minutes: load.minutes_for(due_count),
         spaces,
         fading,
         goal: app.goal(day_start)?,
+        portion: app.portion(&load, &queue, &reviewed, now),
         mistakes: u32::try_from(app.mistakes(day_start)?.len()).unwrap_or(u32::MAX),
         print: print_of(storage, &all_decks, &recall)?,
         waiting: Waiting::of(storage)?,

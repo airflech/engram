@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { App } from "../../App";
+import { backlog } from "../../fixtures/backlog";
 import { sampleLibrary } from "../../fixtures/library";
 import { sampleToday } from "../../fixtures/today";
 import { createMemoryBackend, type MemorySeed } from "../../lib/memoryBackend";
@@ -29,6 +30,11 @@ export const FirstLaunch: Story = {
 export const Library: Story = {
   name: "Приложение на демо-данных",
   render: () => <App backend={createMemoryBackend(sampleLibrary)} now={now} />,
+};
+
+export const AfterBreak: Story = {
+  name: "После перерыва",
+  render: () => <App backend={createMemoryBackend(backlog(now(), 400), { now })} now={now} />,
 };
 
 export const Session: Story = {

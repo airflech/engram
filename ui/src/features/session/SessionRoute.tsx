@@ -44,7 +44,7 @@ export function SessionRoute({ now, source }: { now: () => Date; source?: StudyS
         ? backend.deckQueue(source.deckId)
         : source?.type === "mistakes"
           ? backend.mistakesQueue(startedAt)
-          : backend.todayQueue(startedAt);
+          : backend.todayQueue(startedAt, source?.type === "more");
     queue.then(
       (queue) => live && setLoad({ status: "ready", session: start(queue) }),
       () => live && setLoad({ status: "error" }),

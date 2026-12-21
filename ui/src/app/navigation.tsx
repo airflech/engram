@@ -12,7 +12,11 @@ import {
 import type { DeckId, ExerciseId } from "../lib/bindings";
 
 /** What a study session reviews, other than today's queue. */
-export type StudySource = { type: "deck"; deckId: DeckId } | { type: "mistakes" };
+export type StudySource =
+  | { type: "deck"; deckId: DeckId }
+  | { type: "mistakes" }
+  /** One more portion after today's. */
+  | { type: "more" };
 
 export type Route =
   | { name: "today" }

@@ -144,7 +144,27 @@ export const en: Messages = {
       done >= daily
         ? `Today’s goal reached: ${answers(done)}`
         : `${done} of ${daily} answers today`,
-    streak: (n: number) => (n > 0 ? `${days(n)} in a row` : ""),
+    streak: (n: number) => (n > 0 ? `${days(n)} streak` : ""),
+    portion: {
+      label: "Time to study",
+      minutes: (n: number) => `${n} min`,
+      all: "Everything",
+      done: "Today’s portion is done",
+      doneNote: "The rest can safely wait until tomorrow.",
+      more: (n: number, mins: number) => `Take ${exercises(n)} more, about ${minutes(mins)}`,
+      waiting: (n: number) => `${exercises(n)} more will wait until tomorrow.`,
+      backlog: (n: number, recall: number) =>
+        `${exercises(n)} piled up beyond this portion. Of everything due, you still remember about ${Math.round(recall * 100)}%. We’ll start with what you remember best; new exercises will wait.`,
+      tomorrow: "by tomorrow",
+      by: (date: string) => `around ${date}`,
+      catchesUp: (mins: number, when: string) =>
+        `At ${minutes(mins)} a day, you’ll catch up ${when}.`,
+      tooSmall: (mins: number, enough: number, when: string) =>
+        `At ${minutes(mins)} a day, two months won’t be enough to catch up. At ${enough} minutes, you’d catch up ${when}.`,
+      noneEnough: (mins: number) =>
+        `A lot has piled up: even ${minutes(mins)} a day won’t catch up within two months. A portion still keeps what you remember, and you can take another on a free day.`,
+      allBehind: "Up to 500 exercises at a time. You can stop whenever you like.",
+    },
     mistakes: "Mistakes to work on",
     mistakesText: (n: number) =>
       `This week you forgot ${exercises(n)} and haven’t recalled ${n === 1 ? "it" : "them"} since. You can go over them now, without waiting.`,
@@ -197,6 +217,12 @@ export const en: Messages = {
         emptyTitle: "All done for today",
         emptyText: "New exercises come back tomorrow or when you add them.",
         doneTitle: "That’s all for today",
+      },
+      more: {
+        failed: "Couldn’t gather another portion.",
+        emptyTitle: "All done for today",
+        emptyText: "New exercises come back tomorrow or when you add them.",
+        doneTitle: "Another portion done",
       },
       deck: {
         failed: "Couldn’t gather the topic’s exercises.",
@@ -536,7 +562,7 @@ export const en: Messages = {
       if (!h) return minutes(m);
       return m ? `${hours(h)} ${minutes(m)}` : hours(h);
     },
-    streak: (n: number) => `You’ve studied ${days(n)} in a row. `,
+    streak: (n: number) => `Current streak: ${days(n)}. `,
     noStreak: "Your streak starts with today’s first answer. ",
     longest: (n: number) => `Longest streak: ${days(n)}. `,
     recall: (r: number | null) =>
@@ -583,7 +609,9 @@ export const en: Messages = {
     themes: { system: "Same as system", light: "Light", dark: "Dark" },
     newTitle: "New exercises",
     newNote:
-      "How many new exercises to add to the review each day. With 0 there are only repeats. Reviewing a whole topic is not affected.",
+      "How many new exercises to add to the review each day, as long as they fit into the portion on Today. With 0 there are only repeats. Reviewing a whole topic is not affected.",
+    newLoad: (n: number, mins: number) =>
+      `If you take ${n} new ones every day, in half a year reviews will take about ${minutes(mins)} a day.`,
     newPerDay: "New per day",
     newSaved: "Saved",
     newFailed: "Couldn’t save",

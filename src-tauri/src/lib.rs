@@ -85,6 +85,7 @@ pub fn run() {
             commands::restore_backup,
             commands::new_per_day,
             commands::set_new_per_day,
+            commands::set_portion,
             commands::answer,
             commands::undo_answer,
             commands::preview_intervals,

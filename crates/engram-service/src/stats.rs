@@ -34,8 +34,8 @@ pub struct Goal {
     pub daily: u32,
     /// Answers given today.
     pub done: u32,
-    /// Days in a row with at least one answer, up to today. Not broken
-    /// until a whole day passes without answers.
+    /// Days with at least one answer in the current run, up to today. One
+    /// missed day a week does not end it; see [`streaks`].
     pub streak: u32,
 }
 
@@ -116,25 +116,47 @@ fn count(n: usize) -> u32 {
     u32::try_from(n).unwrap_or(u32::MAX)
 }
 
+/// A streak forgives one missed day in this many.
+const FORGIVEN_EVERY: i64 = 7;
+
 /// The current streak and the longest one, from active days latest first.
+///
+/// A single missed day does not end a streak when the learner is back the
+/// day after and no other day was missed within a week of it. Losing a long
+/// streak to one busy day puts people off for good. Missed days do not count
+/// towards the length.
 fn streaks(active: &[i64]) -> (u32, u32) {
     let days: Vec<i64> = active.iter().copied().filter(|&d| d <= 0).collect();
-    // Runs of consecutive days, latest first: (earliest day so far, length).
-    let mut runs: Vec<(i64, u32)> = Vec::new();
+    // Runs of days, latest first: earliest day so far, length, last day forgiven.
+    let mut runs: Vec<(i64, u32, Option<i64>)> = Vec::new();
     for &d in &days {
-        match runs.last_mut() {
-            Some((earliest, len)) if *earliest == d + 1 => {
+        // Yesterday was missed and today is not over: that uses up the pardon.
+        let mut missed = (runs.is_empty() && d == -2).then_some(-1);
+        if let Some((earliest, len, forgiven)) = runs.last_mut() {
+            let gap = d + 1;
+            if *earliest == gap {
                 *earliest = d;
                 *len += 1;
+                continue;
             }
-            _ => runs.push((d, 1)),
+            if *earliest == d + 2 && forgiven.map_or(true, |f| f - gap >= FORGIVEN_EVERY) {
+                *earliest = d;
+                *len += 1;
+                *forgiven = Some(gap);
+                continue;
+            }
+            missed = None;
         }
+        runs.push((d, 1, missed));
     }
     let current = match (days.first(), runs.first()) {
-        (Some(&latest), Some(&(_, len))) if latest >= -1 => len,
+        (Some(&latest), Some(&(_, len, _))) if latest >= -2 => len,
         _ => 0,
     };
-    (current, runs.iter().map(|&(_, len)| len).max().unwrap_or(0))
+    (
+        current,
+        runs.iter().map(|&(_, len, _)| len).max().unwrap_or(0),
+    )
 }
 
 /// Exercises forgotten in `log` and not recalled on a later day.
@@ -372,10 +394,10 @@ mod tests {
             Goal {
                 daily: DEFAULT_GOAL,
                 done: 2,
-                streak: 2
+                streak: 3
             }
         );
-        assert_eq!(st.longest_streak, 2);
+        assert_eq!(st.longest_streak, 3, "one missed day is forgiven");
         // Forgotten yesterday, recalled today: no longer a mistake.
         assert_eq!(st.mistakes, 0);
     }
@@ -452,10 +474,23 @@ mod tests {
     fn streaks_run_up_to_today_or_yesterday() {
         assert_eq!(streaks(&[]), (0, 0));
         assert_eq!(streaks(&[0, -1, -2, -5, -6]), (3, 3));
-        assert_eq!(streaks(&[-1, -2, -4, -5, -6, -7]), (2, 4));
-        assert_eq!(streaks(&[-2, -3]), (0, 2));
+        assert_eq!(streaks(&[-1, -2, -5, -6, -7]), (2, 3));
+        assert_eq!(streaks(&[-3, -4]), (0, 2));
         // Answers dated after today's start (a clock moved back) do not count.
         assert_eq!(streaks(&[1, 0]), (1, 1));
+    }
+
+    #[test]
+    fn a_streak_forgives_one_missed_day_a_week() {
+        assert_eq!(streaks(&[0, -2, -3]), (3, 3));
+        // Missed yesterday: today still saves it.
+        assert_eq!(streaks(&[-2, -3]), (2, 2));
+        // Every other day is not a streak.
+        assert_eq!(streaks(&[0, -2, -4, -6]), (2, 2));
+        assert_eq!(streaks(&[-2, -4, -5]), (1, 2));
+        // Missed days -1 and -8, a week apart.
+        assert_eq!(streaks(&[0, -2, -3, -4, -5, -6, -7, -9]).0, 8);
+        assert_eq!(streaks(&[0, -2, -3, -4, -5, -6, -8]).0, 6);
     }
 
     #[test]

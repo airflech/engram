@@ -16,8 +16,15 @@ describe("memory statistics", () => {
   it("counts streaks up to today or yesterday", () => {
     expect(streaks([])).toEqual({ current: 0, longest: 0 });
     expect(streaks([0, -1, -2, -5])).toEqual({ current: 3, longest: 3 });
-    expect(streaks([-1, -3, -4, -5])).toEqual({ current: 1, longest: 3 });
-    expect(streaks([-2])).toEqual({ current: 0, longest: 1 });
+    expect(streaks([-1, -4, -5, -6])).toEqual({ current: 1, longest: 3 });
+    expect(streaks([-3])).toEqual({ current: 0, longest: 1 });
+  });
+
+  it("forgives one missed day a week", () => {
+    expect(streaks([0, -2, -3])).toEqual({ current: 3, longest: 3 });
+    expect(streaks([-2, -3])).toEqual({ current: 2, longest: 2 });
+    expect(streaks([0, -2, -4, -6])).toEqual({ current: 2, longest: 2 });
+    expect(streaks([0, -2, -3, -4, -5, -6, -7, -9]).current).toBe(8);
   });
 
   it("keeps mistakes until recalled on a later day", () => {

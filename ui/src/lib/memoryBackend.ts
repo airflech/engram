@@ -5,6 +5,7 @@ import { average, WHOLE } from "../design-system/print";
 import { previewText } from "./exercise";
 import { grade, ratingFor } from "./grade";
 import { goalOf, mistakes, statsOf, type LogEntry } from "./memoryStats";
+import { choicesFor, fits, minutesFor } from "./memoryPortion";
 import { previewOf, readCsvText, readPackText, type ReadDeck, type ReadPack } from "./memoryPacks";
 import { createMemoryMcp, type SeedBatch, type SeedWaiting } from "./memoryMcp";
 import { EXTENSION, MAX_MEDIA_BYTES, MIME, sniffMedia } from "./media";
@@ -175,6 +176,7 @@ export function createMemoryBackend(
   let ai: AiSetup | null = null;
   let daily = 20;
   let newPerDay = initialNew;
+  let portion = 20;
   const undoable: { id: ExerciseId; stability: number | undefined }[] = [];
   const log: LogEntry[] = (seed.log ?? []).map((l) => ({
     exerciseId: l.exerciseId,
@@ -256,13 +258,24 @@ export function createMemoryBackend(
     tags: e.tags,
     createdAt: e.createdAt,
   });
-  const queue = (): QueueCard[] =>
-    [
-      ...exercises
-        .filter((e) => e.stability !== undefined && (recallOf(e) ?? 1) < WHOLE)
-        .sort((a, b) => (recallOf(a) ?? 1) - (recallOf(b) ?? 1)),
-      ...exercises.filter((e) => !e.reviewed).slice(0, newPerDay),
-    ].map((e) => ({ exercise: view(e), retrievability: recallOf(e) }));
+  /** Everything there is to do today, before it is portioned out. */
+  const load = () => {
+    const due = exercises
+      .filter((e) => e.stability !== undefined && (recallOf(e) ?? 1) < WHOLE)
+      .sort((a, b) => (recallOf(a) ?? 1) - (recallOf(b) ?? 1));
+    const full = portion ? fits(portion) : 500;
+    const done = new Set(log.filter((l) => l.at >= dayStart()).map((l) => l.exerciseId)).size;
+    const behind = due.length > full;
+    const fresh = behind ? [] : exercises.filter((e) => !e.reviewed).slice(0, newPerDay);
+    const take = (room: number): Stored[] =>
+      due.length > room
+        ? due.slice(due.length - room).reverse()
+        : [...due, ...fresh.slice(0, portion ? room - due.length : fresh.length)];
+    const left = portion ? Math.max(0, full - done) : full;
+    return { due, fresh, full, done, behind, left, take };
+  };
+  const cards = (items: Stored[]): QueueCard[] =>
+    items.map((e) => ({ exercise: view(e), retrievability: recallOf(e) }));
 
   /** Decks in sidebar order: parents first, siblings by position. */
   const ordered = (spaceId: SpaceId): { deck: Deck; depth: number }[] => {
@@ -295,6 +308,7 @@ export function createMemoryBackend(
     media: [string, string][];
     daily: number;
     newPerDay: number;
+    portion: number;
   };
   const backups: { backup: Backup; snapshot: Snapshot }[] = [];
   const takeBackup = (): Backup => {
@@ -311,6 +325,7 @@ export function createMemoryBackend(
       media: [...media],
       daily,
       newPerDay,
+      portion,
     });
     const backup = {
       name,
@@ -340,17 +355,39 @@ export function createMemoryBackend(
         for (const [k, v] of snap.media) media.set(k, v);
         daily = snap.daily;
         newPerDay = snap.newPerDay;
+        portion = snap.portion;
         undoable.length = 0;
         return null;
       }),
     todaySummary: () =>
       run((): TodaySummary => {
-        const due = queue();
+        const work = load();
+        const today = work.take(work.left);
+        const reviews = today.filter((e) => e.reviewed).length;
+        const more = !today.length && work.left === 0 ? work.take(work.full).length : 0;
+        const recalls = work.due.map((e) => recallOf(e) ?? 1);
+        const held = exercises.flatMap((e) => {
+          const last = e.reviewed ? lastAnswer(e.id) : undefined;
+          return last && e.stability !== undefined
+            ? [{ at: last.at.getTime(), days: e.stability }]
+            : [];
+        });
+        const waiting = [...work.due, ...work.fresh];
         return {
-          dueCount: due.length,
-          newCount: due.filter((c) => c.retrievability === null).length,
-          minutes: Math.ceil((due.length * 25) / 60),
-          fading: due
+          dueCount: today.length,
+          newCount: today.length - reviews,
+          minutes: minutesFor(today.length),
+          portion: {
+            minutes: portion,
+            choosable: work.done + waiting.length > fits(10),
+            waiting: work.due.length - reviews,
+            more,
+            moreMinutes: minutesFor(more),
+            behind: work.behind,
+            recall: recalls.length ? recalls.reduce((a, b) => a + b, 0) / recalls.length : null,
+            choices: choicesFor(work.behind, held, work.done, now().getTime()),
+          },
+          fading: cards(work.due)
             .flatMap(({ exercise: e, retrievability: r }) =>
               r !== null && r < 0.7
                 ? [
@@ -392,7 +429,7 @@ export function createMemoryBackend(
               parentId: d.parentId,
               name: d.name,
               depth,
-              due: due.filter((c) => c.exercise.deckId === d.id).length,
+              due: waiting.filter((e) => e.deckId === d.id).length,
               exercises: exercises.filter((e) => e.deckId === d.id).length,
               retention: average(
                 exercises
@@ -404,7 +441,16 @@ export function createMemoryBackend(
           })),
         };
       }),
-    todayQueue: () => run(queue),
+    todayQueue: (_now, more) =>
+      run(() => {
+        const work = load();
+        return cards(work.take(more ? work.full : work.left));
+      }),
+    setPortion: (minutes) =>
+      run(() => {
+        portion = minutes;
+        return null;
+      }),
     deckQueue: (deckId) =>
       run(() => {
         deck(deckId);
