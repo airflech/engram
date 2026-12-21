@@ -40,16 +40,80 @@ const tolerance = (expected: string) => {
   return len < 5 ? 0 : Math.max(1, Math.floor(len / 6));
 };
 
+/** The characters of an answer, with the many ways to write one sign made the same. */
+function plainSigns(input: string): string {
+  return input
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[\u2010-\u2015\u2212]/g, "-")
+    .replace(/[\u2044\u2215]/g, "/")
+    .replaceAll("≤", "<=")
+    .replaceAll("≥", ">=")
+    .replaceAll("→", "->")
+    .replaceAll("!=", "≠")
+    .replace(/\s/g, " ");
+}
+
+/** Signs that carry meaning, which `normalize` drops; a minus only before a number. */
+function signsOf(text: string, withDashes: boolean) {
+  let negative = 0;
+  const marks: string[] = [];
+  let before = "";
+  const chars = [...text];
+  chars.forEach((c, i) => {
+    const ofNumber = /[0-9]/.test(chars[i + 1] ?? "") && !/[\p{L}\p{N}]/u.test(before);
+    if (c === "-" && ofNumber) negative++;
+    else if (c === "+" && ofNumber) void 0;
+    else if ((c === "-" && withDashes) || /[+=<>≠±/%#&√∞°€£¥₽]/.test(c)) marks.push(c);
+    if (c !== " ") before = c;
+  });
+  return { negative, marks };
+}
+
+const isPart = (part: readonly string[], whole: readonly string[]) => {
+  let at = 0;
+  return part.every((c) => (at = whole.indexOf(c, at) + 1) > 0);
+};
+
+/** The best verdict two answers can get, judging by their signs alone. */
+function compareSigns(given: string, expected: string): Verdict {
+  const dashes = /[+=<>]/.test(given) || /[+=<>]/.test(expected);
+  const g = signsOf(given, dashes);
+  const e = signsOf(expected, dashes);
+  if (g.negative !== e.negative || !(isPart(g.marks, e.marks) || isPart(e.marks, g.marks)))
+    return "incorrect";
+  const names = (m: readonly string[]) => m.filter((c) => c === "+" || c === "#").length;
+  return names(g.marks) === names(e.marks) ? "correct" : "almost_correct";
+}
+
+/** A slip of the keys; another number is another answer, however long the text. */
+function isTypo(given: string, expected: string): boolean {
+  const g = given.replace(/\P{N}/gu, "");
+  const e = expected.replace(/\P{N}/gu, "");
+  return (g === e || !g || !e) && levenshtein(given, expected) <= tolerance(expected);
+}
+
 /** A typed answer against the accepted ones. */
 export function gradeText(given: string, accepted: readonly string[]): Verdict {
+  const signs = plainSigns(given);
   const g = normalize(given);
-  if (!g) return "incorrect";
   let best: Verdict = "incorrect";
   for (const raw of accepted) {
+    const expected = plainSigns(raw);
     const e = normalize(raw);
-    if (!e) continue;
-    if (g === e) return "correct";
-    if (levenshtein(g, e) <= tolerance(e)) best = "almost_correct";
+    if (!e) {
+      // Only signs, such as `+` or `>=`: compared as they are.
+      const only = expected.replaceAll(" ", "");
+      if (only && signs.replaceAll(" ", "") === only) return "correct";
+      continue;
+    }
+    if (!g) continue;
+    const bySigns = compareSigns(signs, expected);
+    if (bySigns === "incorrect") continue;
+    if (g === e) {
+      if (bySigns === "correct") return "correct";
+      best = "almost_correct";
+    } else if (isTypo(g, e)) best = "almost_correct";
   }
   return best;
 }
