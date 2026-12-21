@@ -1,4 +1,5 @@
 import {
+  Channel,
   convertFileSrc,
   invoke,
   isTauri,
@@ -6,6 +7,7 @@ import {
   type InvokeOptions,
 } from "@tauri-apps/api/core";
 import type {
+  AiSetup,
   Backup,
   Answer,
   AnswerResult,
@@ -24,6 +26,7 @@ import type {
   MediaInfo,
   Issue,
   QueueCard,
+  Service,
   SpaceId,
   Stats,
   TodaySummary,
@@ -131,6 +134,20 @@ export const api = {
   importPending: (target: ImportTarget) => call<ImportReport>("import_pending", { target }),
   /** Ask where to save a `.engram` pack; the saved file name, or null if cancelled. */
   exportPack: (target: ExportTarget) => call<string | null>("export_pack", { target }),
+
+  /** The AI model exercises are asked from; null until one is chosen. */
+  aiSetup: () => call<AiSetup | null>("ai_setup"),
+  /** Models a service offers. Without `key`, the one saved for this address is used. */
+  aiModels: (service: Service, key: string | null) => call<string[]>("ai_models", { service, key }),
+  /** Choose the model; false if the system can keep the key only until the app closes. */
+  saveAi: (service: Service, model: string, key: string | null) =>
+    call<boolean>("save_ai", { service, model, key }),
+  forgetAi: () => call<null>("forget_ai"),
+  /** Have the model write a pack and keep it until `importPending`. */
+  aiGenerate: (prompt: string, onProgress: (exercises: number) => void) =>
+    call<ImportPreview>("ai_generate", { prompt, progress: new Channel<number>(onProgress) }),
+  /** Stop the writing in progress, if any; it fails with `stopped`. */
+  aiStop: () => call<null>("ai_stop"),
 
   /** URL of a stored picture on the app's `media:` protocol. */
   mediaUrl: (name: string) => convertFileSrc(name, "media"),

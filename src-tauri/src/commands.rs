@@ -80,6 +80,20 @@ pub enum ErrorKind {
     WrongAnswerType,
     /// A file to import could not be read; `message` says why, for the learner.
     BadPack,
+    /// The address of an AI service is wrong or unsafe.
+    AiAddress,
+    AiUnreachable,
+    /// The AI service did not accept the key, or it is gone.
+    AiKey,
+    /// The AI service has no such model, or this is not an AI service.
+    AiNotFound,
+    /// Too many requests or no funds left.
+    AiLimit,
+    AiRefused,
+    AiCutOff,
+    AiService,
+    /// The learner stopped it.
+    Stopped,
     Internal,
 }
 
@@ -95,7 +109,7 @@ pub struct CommandError {
 }
 
 impl CommandError {
-    fn new(kind: ErrorKind, message: String) -> Self {
+    pub(crate) fn new(kind: ErrorKind, message: String) -> Self {
         Self {
             kind,
             message,
@@ -346,6 +360,8 @@ mod handlers {
         ImportTarget, IntervalPreview, MediaInfo, QueueCard, Res, SpaceId, Stats, Timestamp,
         TodaySummary,
     };
+    use crate::ai::{self, AiSetup};
+    use engram_ai::Service;
     use tauri::ipc::{InvokeBody, Request};
     type State<'a> = tauri::State<'a, AppState>;
 
@@ -626,6 +642,90 @@ mod handlers {
     }
 
     #[tauri::command]
+    pub fn ai_setup(state: State<'_>) -> Res<Option<AiSetup>> {
+        with(&state, |a| ai::setup(a))
+    }
+
+    /// Models a service offers, tried with the typed key or the saved one.
+    #[tauri::command]
+    pub async fn ai_models(
+        state: State<'_>,
+        service: Service,
+        key: Option<String>,
+    ) -> Res<Vec<String>> {
+        let saved = with(&state, |a| ai::setup(a))?;
+        let key = state.ai.key_for(&service, key.as_deref(), saved.as_ref())?;
+        Ok(state.ai.client.models(&service, key.as_deref()).await?)
+    }
+
+    /// Choose the model; false if the key will be forgotten on exit because
+    /// the system has nowhere safe to keep it.
+    #[tauri::command]
+    pub async fn save_ai(
+        state: State<'_>,
+        service: Service,
+        model: String,
+        key: Option<String>,
+    ) -> Res<bool> {
+        let saved = with(&state, |a| ai::setup(a))?;
+        let (setup, kept) = state
+            .ai
+            .save(&service, &model, key.as_deref(), saved.as_ref())?;
+        with(&state, |a| ai::store(a, Some(&setup)))?;
+        Ok(kept)
+    }
+
+    #[tauri::command]
+    pub async fn forget_ai(state: State<'_>) -> Res<()> {
+        let saved = with(&state, |a| ai::setup(a))?;
+        with(&state, |a| ai::store(a, None))?;
+        state.ai.forget(saved.as_ref());
+        Ok(())
+    }
+
+    /// Have the chosen model write a pack and keep it until
+    /// [`import_pending`]; `progress` gets the number of exercises so far.
+    #[tauri::command]
+    pub async fn ai_generate(
+        state: State<'_>,
+        prompt: String,
+        progress: tauri::ipc::Channel<u32>,
+    ) -> Res<ImportPreview> {
+        let setup = with(&state, |a| ai::setup(a))?
+            .ok_or_else(|| CommandError::new(ErrorKind::NotFound, "no AI model chosen".into()))?;
+        let key = state.ai.key(&setup)?;
+        let mut shown = 0;
+        let answer = state.ai.client.ask(
+            &setup.service,
+            key.as_deref(),
+            &setup.model,
+            &prompt,
+            move |text| {
+                let now = ai::written(text);
+                if now > shown {
+                    shown = now;
+                    let _ = progress.send(now);
+                }
+            },
+        );
+        let text = tokio::select! {
+            text = answer => text?,
+            () = state.ai.stop.notified() => {
+                return Err(CommandError::new(ErrorKind::Stopped, "stopped".into()));
+            }
+        };
+        let file = engram_service::read_pack(text.as_bytes())?;
+        let preview = engram_service::preview(&file);
+        pending(&state, |p| *p = Some(file))?;
+        Ok(preview)
+    }
+
+    #[tauri::command]
+    pub fn ai_stop(state: State<'_>) {
+        state.ai.stop.notify_waiters();
+    }
+
+    #[tauri::command]
     pub fn list_tags(state: State<'_>) -> Res<Vec<String>> {
         with(&state, |a| Ok(a.storage().list_tags()?))
     }
@@ -886,6 +986,9 @@ mod tests {
             s::SpaceSummary::decl(&cfg),
             s::DeckSummary::decl(&cfg),
             s::FadingItem::decl(&cfg),
+            engram_ai::Protocol::decl(&cfg),
+            engram_ai::Service::decl(&cfg),
+            crate::ai::AiSetup::decl(&cfg),
             AppInfo::decl(&cfg),
             ExerciseView::decl(&cfg),
             QueueCard::decl(&cfg),

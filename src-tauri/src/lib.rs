@@ -1,6 +1,7 @@
 //! Desktop shell of engram: a thin layer that turns UI calls into use
 //! cases of `engram-service`. Keep logic out of here.
 
+mod ai;
 mod commands;
 
 use engram_service::Engram;
@@ -15,6 +16,7 @@ pub struct AppState {
     app: Mutex<Engram>,
     /// A file read for import, waiting for the learner to confirm.
     pending: Mutex<Option<engram_service::PackFile>>,
+    ai: ai::Ai,
     /// The database file and the folder of its backups.
     db: std::path::PathBuf,
     backups: std::path::PathBuf,
@@ -47,6 +49,7 @@ pub fn run() {
             app.manage(AppState {
                 app: Mutex::new(Engram::new(storage)),
                 pending: Mutex::new(None),
+                ai: ai::Ai::new(Box::new(ai::SystemVault)).map_err(|e| e.message)?,
                 db,
                 backups,
             });
@@ -104,6 +107,12 @@ pub fn run() {
             commands::read_import_text,
             commands::import_pending,
             commands::export_pack,
+            commands::ai_setup,
+            commands::ai_models,
+            commands::save_ai,
+            commands::forget_ai,
+            commands::ai_generate,
+            commands::ai_stop,
         ])
         .run(tauri::generate_context!())
         .expect("error while running engram");

@@ -41,6 +41,7 @@ export function commandsFor(
     { id: "today", title: t().palette.today, run: () => go({ name: "today" }) },
     { id: "stats", title: t().palette.stats, run: () => go({ name: "stats" }) },
     { id: "settings", title: t().palette.settings, run: () => go({ name: "settings" }) },
+    { id: "generate", title: t().ai.title, run: () => go({ name: "generate" }) },
     { id: "import", title: t().palette.import, run: () => go({ name: "import" }) },
   ];
   if (summary.dueCount > 0)

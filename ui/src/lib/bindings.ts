@@ -1,6 +1,12 @@
 // Generated from the Rust types by `UPDATE_BINDINGS=1 cargo test -p engram-app bindings`.
 // Do not edit by hand.
 
+export type AiSetup = { service: Service, model: string, 
+/**
+ * A key is saved for this service.
+ */
+hasKey: boolean, };
+
 export type Answer = { "type": "response", response: Response, confidence: Confidence | null, } | { "type": "self_rated", rating: Rating, };
 
 export type AnswerResult = { 
@@ -72,7 +78,7 @@ exercises: number,
  */
 retention: number | null, };
 
-export type ErrorKind = "not_found" | "duplicate" | "invalid" | "invalid_exercise" | "wrong_answer_type" | "bad_pack" | "internal";
+export type ErrorKind = "not_found" | "duplicate" | "invalid" | "invalid_exercise" | "wrong_answer_type" | "bad_pack" | "ai_address" | "ai_unreachable" | "ai_key" | "ai_not_found" | "ai_limit" | "ai_refused" | "ai_cut_off" | "ai_service" | "stopped" | "internal";
 
 export type Exercise = { 
 /**
@@ -213,6 +219,8 @@ export type Pair = { left: string, right: string, };
 
 export type PreviewDeck = { name: string, exercises: number, rejected: number, decks: Array<PreviewDeck>, };
 
+export type Protocol = "claude" | "open_ai";
+
 export type QueueCard = { exercise: ExerciseView, 
 /**
  * Recall probability now; `null` for new material.
@@ -224,6 +232,12 @@ export type Rating = "again" | "hard" | "good" | "easy";
 export type Region = { x: number, y: number, width: number, height: number, label: string, };
 
 export type Response = { "kind": "cloze", answers: Array<string>, } | { "kind": "multiple_choice", selected: Array<number>, } | { "kind": "true_false", answer: boolean, } | { "kind": "type_in", answer: string, } | { "kind": "ordering", order: Array<number>, } | { "kind": "matching", chosen: Array<number>, } | { "kind": "categorize", placement: Array<number>, };
+
+export type Service = { protocol: Protocol, 
+/**
+ * Address up to the version, e.g. `https://api.openai.com/v1`.
+ */
+baseUrl: string, };
 
 export type SpaceId = number;
 

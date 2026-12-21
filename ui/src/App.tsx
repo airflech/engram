@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { NavigationProvider, useNavigation, type Route } from "./app/navigation";
 import { DeckScreen } from "./features/deck/DeckScreen";
 import { ExerciseEditor } from "./features/editor/ExerciseEditor";
+import { GenerateScreen } from "./features/ai/GenerateScreen";
 import { ImportScreen } from "./features/import/ImportScreen";
 import { LibraryProvider, useLibrary } from "./features/library/library";
 import { Sidebar } from "./features/library/Sidebar";
@@ -67,8 +68,8 @@ function Shell({ demo, now }: { demo: boolean; now: () => Date }) {
   const { state } = useLibrary();
   const backend = useBackend();
   const [palette, setPalette] = useState(false);
-  // Settings show the update themselves; in the editor a restart would drop the draft.
-  const announce = !["settings", "new-exercise", "edit-exercise"].includes(route.name);
+  // Settings show the update themselves; elsewhere here a restart would drop the draft.
+  const announce = !["settings", "generate", "new-exercise", "edit-exercise"].includes(route.name);
   const inSession = route.name === "session" && state.status === "ready";
   // ⌘K in a text area makes a cloze gap in the editor; everywhere else it opens the palette.
   useEffect(() => {
@@ -161,6 +162,8 @@ function Main({ now }: { now: () => Date }) {
       return <TodayRoute now={now} />;
     case "import":
       return <ImportScreen />;
+    case "generate":
+      return <GenerateScreen />;
     case "stats":
       return <StatsRoute now={now} />;
     case "settings":

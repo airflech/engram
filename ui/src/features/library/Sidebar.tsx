@@ -283,6 +283,14 @@ export function Sidebar() {
             <button
               type="button"
               className={s.add}
+              aria-current={route.name === "generate" ? "page" : undefined}
+              onClick={() => go({ name: "generate" })}
+            >
+              {t().sidebar.generate}
+            </button>
+            <button
+              type="button"
+              className={s.add}
               aria-current={route.name === "import" ? "page" : undefined}
               onClick={() => go({ name: "import" })}
             >
