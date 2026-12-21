@@ -117,7 +117,8 @@ fn decode_entities(s: &str) -> String {
     while let Some(at) = rest.find('&') {
         out.push_str(&rest[..at]);
         rest = &rest[at..];
-        let Some(end) = rest[..rest.len().min(12)].find(';') else {
+        // Bytes, not `&str`: the twelfth byte may be the middle of a letter.
+        let Some(end) = rest.bytes().take(12).position(|b| b == b';') else {
             out.push('&');
             rest = &rest[1..];
             continue;
@@ -361,6 +362,9 @@ fn exercise_of(fields: &str, picture: &mut dyn FnMut(&str) -> Option<String>) ->
     }
 }
 
+/// Deepest nesting of topics read; what lies deeper goes into the last one.
+const MAX_DEPTH: usize = 50;
+
 /// Topic path of an Anki deck name: `A::B`, or `A\x1fB` in new collections.
 fn deck_path(deck: &str, fallback: &str) -> Vec<String> {
     let path: Vec<String> = deck
@@ -368,6 +372,7 @@ fn deck_path(deck: &str, fallback: &str) -> Vec<String> {
         .flat_map(|p| p.split("::"))
         .map(str::trim)
         .filter(|p| !p.is_empty())
+        .take(MAX_DEPTH)
         .map(str::to_owned)
         .collect();
     if path.is_empty() {
@@ -647,5 +652,41 @@ mod tests {
         assert_eq!(plain("x <img src=y.png> <span", &mut none), "x  <span");
         assert!(!is_cloze("{{c::x}} {{cat}}"));
         assert!(is_cloze("a {{c12::b}}"));
+    }
+
+    #[test]
+    fn a_bare_ampersand_before_any_letters_is_kept() {
+        let mut none = |_: &str| None;
+        for pad in 0..4 {
+            let text = format!("&{}Рок-н-ролл и блюз", "x".repeat(pad));
+            assert_eq!(plain(&text, &mut none), text);
+        }
+        assert_eq!(plain("AT&😀😀😀😀", &mut none), "AT&😀😀😀😀");
+    }
+
+    #[test]
+    fn a_topic_path_of_any_length_is_read() {
+        let deck = vec!["тема"; 60_000].join("::");
+        let path = std::env::temp_dir().join(format!("engram-anki-deep-{}.db", std::process::id()));
+        std::fs::write(
+            &path,
+            legacy_db(&[
+                ("a\u{1f}b", "", 1),
+                ("c\u{1f}d", "", 1),
+                ("e\u{1f}f", "", 1),
+            ]),
+        )
+        .unwrap();
+        Connection::open(&path)
+            .unwrap()
+            .execute(
+                "UPDATE col SET decks = replace(decks, 'Default', ?1)",
+                [&deck],
+            )
+            .unwrap();
+        let db = std::fs::read(&path).unwrap();
+        std::fs::remove_file(&path).unwrap();
+        let f = read_anki(&apkg("collection.anki2", &db, b"{}", &[]), "Колода").unwrap();
+        assert_eq!(crate::preview(&f).exercises, 3);
     }
 }
