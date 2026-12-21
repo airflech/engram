@@ -1,5 +1,4 @@
-import { useState, type FormEvent } from "react";
-import { Button, TextField } from "../../design-system/components";
+import { Button, NumberForm } from "../../design-system/components";
 import type { Stats } from "../../lib/bindings";
 import { cellLabel, forecastDay, forecastText, headline, recallText, weeks } from "./model";
 import s from "./Stats.module.css";
@@ -147,50 +146,24 @@ function GoalForm({
   done: number;
   onGoal?: (goal: number) => Promise<void>;
 }) {
-  const [value, setValue] = useState(String(daily));
-  const [error, setError] = useState<string>();
-  const [saved, setSaved] = useState(false);
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    const n = Number(value.trim());
-    if (!/^\d+$/.test(value.trim()) || n > 1000) {
-      setError(t().stats.badGoal);
-      return;
-    }
-    setError(undefined);
-    try {
-      await onGoal?.(n);
-      setSaved(true);
-    } catch {
-      setError(t().stats.goalFailed);
-    }
-  };
   return (
     <section className={s.section} aria-labelledby="goal-title">
       <h2 id="goal-title" className={s.title}>
         {t().stats.goal}
       </h2>
       <p className={s.note}>{t().stats.goalNote(done, daily)}</p>
-      <form className={s.goal} onSubmit={(e) => void submit(e)} noValidate>
-        <TextField
-          label={t().stats.perDay}
-          inputMode="numeric"
-          value={value}
-          error={error}
-          onChange={(e) => {
-            setValue(e.target.value);
-            setSaved(false);
-          }}
-        />
-        <Button type="submit" variant="quiet" disabled={!onGoal}>
-          {t().stats.saveGoal}
-        </Button>
-      </form>
-      {saved && (
-        <p className={s.note} role="status">
-          {t().stats.goalSaved}
-        </p>
-      )}
+      <NumberForm
+        label={t().stats.perDay}
+        initial={daily}
+        max={1000}
+        words={{
+          save: t().stats.saveGoal,
+          saved: t().stats.goalSaved,
+          invalid: t().stats.badGoal,
+          failed: t().stats.goalFailed,
+        }}
+        onSave={onGoal}
+      />
     </section>
   );
 }

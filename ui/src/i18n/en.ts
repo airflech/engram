@@ -194,6 +194,9 @@ export const en: Messages = {
         doneTitle: "Mistakes worked through",
       },
     },
+    undo: "Undo answer",
+    undoLast: "Undo last answer",
+    undoFailed: "Couldn’t undo the answer. Try again.",
     interrupted: "Review stopped",
     summary: (n: number, mins: number, firstTry: number, left: number) =>
       `${exercises(n)} in ${minutes(mins)}. Recalled on the first try: ${firstTry} of ${n}.` +
@@ -494,6 +497,14 @@ export const en: Messages = {
     title: "Settings",
     language: "Language",
     languageNote: "The language of the interface. Your topics and exercises aren’t translated.",
+    theme: "Theme",
+    themes: { system: "Same as system", light: "Light", dark: "Dark" },
+    newTitle: "New exercises",
+    newNote:
+      "How many new exercises to add to the review each day. With 0 there are only repeats. Reviewing a whole topic is not affected.",
+    newPerDay: "New per day",
+    newSaved: "Saved",
+    newFailed: "Couldn’t save",
     scale: "Scale",
     scaleAuto: "Auto",
     scaleNote: "Auto enlarges the interface with the window. Keyboard: Ctrl or ⌘ with +, − and 0.",

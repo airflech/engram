@@ -113,7 +113,13 @@ Once a day on start, engram saves a copy of the whole library into the `backups`
 
 The interface is in English and Russian. Choose in Settings → Language; by default engram follows the system language. Your topics and exercises are not translated.
 
+Pressed the wrong button? "Undo answer" or ⌘Z / Ctrl+Z brings the exercise back as if you had not answered. You can undo several answers in a row, and the last one from the summary.
+
 Letter keys also work in non-Latin layouts. If you leave the editor without saving, engram asks before dropping what you entered.
+
+## Theme and new exercises
+
+Settings let you pick a light or dark theme or follow the system. "New per day" there sets how many new exercises join the review, 20 by default.
 
 ## Scale
 

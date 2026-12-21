@@ -19,6 +19,13 @@ const typing = (target: EventTarget | null) =>
     ["TEXTAREA", "SELECT"].includes(target.tagName) ||
     (target instanceof HTMLInputElement && !NOT_TEXT.has(target.type)));
 
+/** Text the field could undo itself, so Ctrl+Z belongs to it. */
+const hasText = (target: EventTarget | null) =>
+  typing(target) &&
+  (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) &&
+  !target.readOnly &&
+  target.value !== "";
+
 /** Enter and Space already press a focused button or link; a shortcut must not press twice. */
 const activates = (e: KeyboardEvent) =>
   (e.key === "Enter" || e.key === " ") &&
@@ -27,9 +34,14 @@ const activates = (e: KeyboardEvent) =>
 
 /**
  * Run `action` when `key` is pressed outside text fields and dialogs.
- * `mod` requires Cmd (macOS) or Ctrl and also works inside fields.
+ * `mod` requires Cmd (macOS) or Ctrl and also works inside fields; with
+ * `yieldToText` a field that has text keeps the key for itself.
  */
-export function useShortcut(key: string, action: () => void, { mod = false, enabled = true } = {}) {
+export function useShortcut(
+  key: string,
+  action: () => void,
+  { mod = false, enabled = true, yieldToText = false } = {},
+) {
   const latest = useRef(action);
   useLayoutEffect(() => {
     latest.current = action;
@@ -42,10 +54,11 @@ export function useShortcut(key: string, action: () => void, { mod = false, enab
       if (mod !== modDown) return;
       if (!mod && (typing(e.target) || activates(e) || document.querySelector("dialog[open]")))
         return;
+      if (yieldToText && hasText(e.target)) return;
       e.preventDefault();
       latest.current();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [key, mod, enabled]);
+  }, [key, mod, enabled, yieldToText]);
 }
