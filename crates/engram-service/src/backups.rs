@@ -117,7 +117,7 @@ pub fn create_beside(
         let _ = fs::remove_file(&partial);
     }
     copied?;
-    prune(dir, KEEP, &[Some(name.as_str()), spared])?;
+    prune(dir, now, KEEP, &[Some(name.as_str()), spared])?;
     Ok(Backup {
         bytes: fs::metadata(&path)?.len(),
         created_at: created_at(&name).unwrap_or(now),
@@ -126,16 +126,21 @@ pub fn create_beside(
 }
 
 /// A backup if the newest one is older than [`AUTO_EVERY`] or there is none.
+/// Those dated later than `now` were made while the clock was wrong and say nothing.
 pub fn auto(storage: &Storage, dir: &Path, now: Timestamp) -> Result<Option<Backup>> {
     let due = list(dir)?
-        .first()
+        .iter()
+        .find(|b| b.created_at <= now)
         .map_or(true, |b| now.duration_since(b.created_at) >= AUTO_EVERY);
     due.then(|| create(storage, dir, now)).transpose()
 }
 
-/// Remove all but the newest `keep` backups and the `spared` ones.
-fn prune(dir: &Path, keep: usize, spared: &[Option<&str>]) -> Result<()> {
-    for old in list(dir)?.into_iter().skip(keep) {
+/// Remove all but the newest `keep` backups and the `spared` ones. Those
+/// dated later than `now` go first: they were made before, by a wrong clock.
+fn prune(dir: &Path, now: Timestamp, keep: usize, spared: &[Option<&str>]) -> Result<()> {
+    let mut all = list(dir)?;
+    all.sort_by_key(|b| b.created_at > now);
+    for old in all.into_iter().skip(keep) {
         if !spared.contains(&Some(old.name.as_str())) {
             fs::remove_file(dir.join(old.name))?;
         }
@@ -358,5 +363,32 @@ mod tests {
         assert!(create(&s, &dir, t("2026-12-18T09:00:00Z")).is_err());
         assert_eq!(list(&dir).unwrap(), []);
         assert_eq!(fs::read_dir(&dir).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn a_backup_from_the_future_does_not_stop_automatic_ones() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().join("backups");
+        let s = library(&tmp.path().join("engram.db"), 1);
+        let now = t("2026-12-18T09:00:00Z");
+        // The computer's clock was wrong for a while.
+        for h in 0..14 {
+            create(
+                &s,
+                &dir,
+                t("2031-01-01T00:00:00Z") + SignedDuration::from_hours(h),
+            )
+            .unwrap();
+        }
+        let made = auto(&s, &dir, now).unwrap().expect("a backup is due");
+        assert!(dir.join(&made.name).exists());
+        assert!(auto(&s, &dir, now + SignedDuration::from_hours(1))
+            .unwrap()
+            .is_none());
+        // The misdated ones give way first, not the real ones.
+        let next = auto(&s, &dir, now + SignedDuration::from_hours(24));
+        assert!(next.unwrap().is_some());
+        assert!(dir.join(&made.name).exists());
+        assert_eq!(list(&dir).unwrap().len(), KEEP);
     }
 }
