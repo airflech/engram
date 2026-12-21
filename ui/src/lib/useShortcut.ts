@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
+import { isKey } from "./keys";
 
 const NOT_TEXT = new Set([
   "checkbox",
@@ -36,7 +37,7 @@ export function useShortcut(key: string, action: () => void, { mod = false, enab
   useEffect(() => {
     if (!enabled) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key.toLowerCase() !== key.toLowerCase() || e.altKey || e.defaultPrevented) return;
+      if (!isKey(e, key) || e.altKey || e.defaultPrevented) return;
       const modDown = e.metaKey || e.ctrlKey;
       if (mod !== modDown) return;
       if (!mod && (typing(e.target) || activates(e) || document.querySelector("dialog[open]")))

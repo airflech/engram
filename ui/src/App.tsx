@@ -12,6 +12,7 @@ import { StatsRoute } from "./features/stats/StatsRoute";
 import { TodayRoute } from "./features/today/TodayRoute";
 import { BackendProvider, useBackend, type Backend } from "./lib/backend";
 import { noUpdater, UpdatesProvider, useUpdates, type Updater } from "./lib/updates";
+import { isKey } from "./lib/keys";
 import { ZoomProvider, type Zoomer } from "./lib/zoom";
 import { CommandPalette } from "./features/palette/CommandPalette";
 import { commandsFor } from "./features/palette/commands";
@@ -71,7 +72,7 @@ function Shell({ demo, now }: { demo: boolean; now: () => Date }) {
   useEffect(() => {
     if (inSession) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key.toLowerCase() !== "k" || !(e.metaKey || e.ctrlKey) || e.altKey) return;
+      if (!isKey(e, "k") || !(e.metaKey || e.ctrlKey) || e.altKey) return;
       if (
         e.defaultPrevented ||
         (e.target instanceof HTMLElement && e.target.tagName === "TEXTAREA")
@@ -101,6 +102,7 @@ function Shell({ demo, now }: { demo: boolean; now: () => Date }) {
   return (
     <>
       <AppShell
+        page={JSON.stringify(route)}
         sidebar={<Sidebar />}
         {...(demo && { notice: t().app.demo })}
         {...(updates.state.status === "available" &&

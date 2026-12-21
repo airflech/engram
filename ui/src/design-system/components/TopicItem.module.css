@@ -26,6 +26,14 @@
   .actions {
     opacity: 1;
   }
+
+  /* No hover to swap them: the number stands beside the menu. */
+  .due,
+  .item:hover .due,
+  .item:focus-within .due {
+    visibility: visible;
+    margin-right: 28px;
+  }
 }
 
 .button {
